@@ -1,4 +1,4 @@
-import { remoteAuthorized, requestArticle } from '@/lib/agent-remote';
+import { remoteAuthProblem, requestArticle } from '@/lib/agent-remote';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic';
  * Written on the next run whatever the topic, ahead of everything else.
  */
 export async function POST(request: Request) {
-  if (!remoteAuthorized(request)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  const problem = remoteAuthProblem(request);
+  if (problem) return Response.json({ error: 'Unauthorized', reason: problem }, { status: 401 });
   let body: { title?: unknown; text?: unknown; url?: unknown; target?: unknown };
   try { body = await request.json(); } catch { return Response.json({ error: 'Send JSON.' }, { status: 400 }); }
   const title = String(body.title ?? '').trim();
