@@ -11,6 +11,7 @@ import { getComments, getPost, getRelatedPosts, registerView } from '@/lib/conte
 import ReadTimer from '@/components/site/ReadTimer';
 import { csvList, excerptOf, formatDate, isoDate, sanitizeHtml, siteOrigin } from '@/lib/utils';
 import Icon from '@/components/Icon';
+import { blogThumb } from '@/lib/thumb-url';
 import JsonLd from '@/components/JsonLd';
 import { breadcrumbs, faqSchema, graph, parseFaq, personId } from '@/lib/seo';
 
@@ -29,8 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // is left out entirely rather than set to undefined, because an explicit
   // undefined suppresses the opengraph-image.tsx sitting beside this file —
   // and that generated picture is what makes every share preview correctly.
-  const cover = post.cover_image
-    ? { images: [{ url: post.cover_image, width: 1200, height: 630, alt: post.title }] }
+  // An uploaded cover, or the branded Simplified Tech thumbnail for tech
+  // articles; with neither, the opengraph-image beside this file is used.
+  const picture = blogThumb(post);
+  const cover = picture
+    ? { images: [{ url: picture, width: 1200, height: 630, alt: post.title }] }
     : {};
 
   return {
@@ -83,7 +87,7 @@ export default async function PostPage({ params }: Props) {
       description: post.meta_description || post.excerpt || excerptOf(post.content, 30),
       url: shareUrl,
       mainEntityOfPage: shareUrl,
-      image: post.cover_image || `${shareUrl}/opengraph-image`,
+      image: (() => { const p = blogThumb(post); return p ? (p.startsWith('http') ? p : `${siteUrl}${p}`) : `${shareUrl}/opengraph-image`; })(),
       datePublished: post.published_at ? new Date(post.published_at).toISOString() : undefined,
       dateModified: new Date(post.updated_at ?? post.published_at ?? Date.now()).toISOString(),
       author: { '@id': personId() },
@@ -135,10 +139,10 @@ export default async function PostPage({ params }: Props) {
           </div>
         </header>
 
-        {post.cover_image && (
+        {blogThumb(post) && (
           <figure className="post-cover container narrow">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.cover_image} alt={post.title} />
+            <img src={blogThumb(post)!} alt={post.title} width={1200} height={630} />
           </figure>
         )}
 

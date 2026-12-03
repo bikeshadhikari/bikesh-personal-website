@@ -925,7 +925,9 @@ a.chip:hover { text-decoration: none; filter: brightness(1.06); }
 .card-list svg { color: var(--ok); margin-top: .35rem; flex: none; }
 .card-note { margin: 1rem 0 0; font-size: .82rem; color: var(--text-muted); font-weight: 600; }
 
-.project-thumb, .post-thumb { display: block; aspect-ratio: 16 / 10; background: var(--bg-inset); overflow: hidden; }
+.project-thumb { display: block; aspect-ratio: 16 / 10; background: var(--bg-inset); overflow: hidden; }
+/* Post covers share the shape of a link preview, so a thumbnail is never cropped. */
+.post-thumb { display: block; aspect-ratio: 1200 / 630; background: var(--bg-inset); overflow: hidden; }
 .project-thumb img, .post-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
 .card:hover .project-thumb img, .card:hover .post-thumb img { transform: scale(1.04); }
 .project-thumb.is-placeholder, .post-thumb.is-placeholder {

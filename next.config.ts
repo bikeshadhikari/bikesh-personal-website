@@ -3,6 +3,10 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The thumbnail route reads the bundled typeface from disk at run time.
+  outputFileTracingIncludes: {
+    '/thumb/[kind]/[slug]': ['./src/fonts/og/**'],
+  },
   // Forms post only text now — files go straight from the browser to Blob —
   // but a generous limit keeps a long article body from being rejected.
   experimental: {

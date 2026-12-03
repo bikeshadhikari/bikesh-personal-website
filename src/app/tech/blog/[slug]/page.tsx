@@ -11,6 +11,7 @@ import { sql } from '@/lib/db';
 import { getTechSettings, resolveLang, stl, techDate, ui, withLang } from '@/lib/tech';
 import { techMetadata } from '@/lib/tech-meta';
 import { breadcrumbs, graph, parseFaq } from '@/lib/seo';
+import { blogThumb } from '@/lib/thumb-url';
 import { csvList, excerptOf, readingTime, sanitizeHtml, siteOrigin } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
   const meta = await techMetadata({
     lang: resolveLang(lang, s), path: `/tech/blog/${post.slug}`, title: post.meta_title || post.title,
     description: post.meta_description || post.excerpt || excerptOf(post.content, 30),
-    image: post.cover_image || `${siteOrigin()}/blog/${post.slug}/opengraph-image`,
+    image: blogThumb(post) || `${siteOrigin()}/blog/${post.slug}/opengraph-image`,
     article: { published: post.published_at, modified: post.updated_at, section: post.category_name, tags: csvList(post.tags) },
   });
   // The article's main address is on the blog; this copy points search engines there.
@@ -64,10 +65,10 @@ export default async function TechBlogArticle({ params, searchParams }: Props) {
       <div className="st-frame st-detail">
         <aside className="st-detail-side">
           <div className="st-detail-sticky">
-            {post.cover_image && (
-              <div className="st-detail-cover">
+            {blogThumb(post) && (
+              <div className="st-detail-cover st-detail-cover-wide">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="st-cover" src={post.cover_image} alt={post.title} />
+                <img className="st-cover" src={blogThumb(post)!} alt={post.title} />
               </div>
             )}
             <Link href={L('/tech/blog')} className="st-back st-hl st-hl-tight" data-hl={t.allArticles}>

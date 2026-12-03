@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { blogThumb } from '@/lib/thumb-url';
 import Icon from '../Icon';
 import { csvList, dateRange, durationBetween, excerptOf, formatDate, isoDate, lines } from '@/lib/utils';
 import type { Certification, Experience, Highlight, Post, Project, Service, Skill, Testimonial } from '@/lib/types';
@@ -280,12 +281,13 @@ export function Testimonials({ items }: { items: Testimonial[] }) {
 /* -- blog cards and pagination -------------------------------------------- */
 
 export function PostCard({ post }: { post: Post }) {
+  const picture = blogThumb(post);
   return (
     <article className="card post-card">
-      <Link className={`post-thumb${post.cover_image ? '' : ' is-placeholder'}`} href={`/blog/${post.slug}`}>
-        {post.cover_image
+      <Link className={`post-thumb${picture ? '' : ' is-placeholder'}`} href={`/blog/${post.slug}`}>
+        {picture
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={post.cover_image} alt={post.title} loading="lazy" />
+          ? <img src={picture} alt={post.title} loading="lazy" />
           : <span aria-hidden="true">{post.title.charAt(0)}</span>}
       </Link>
       <div className="post-body">
