@@ -1,4 +1,4 @@
-import { failJob, remoteAuthorized } from '@/lib/agent-remote';
+import { failJob, remoteAuthProblem } from '@/lib/agent-remote';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
  * for content that is not a technology explainer.
  */
 export async function POST(request: Request) {
-  if (!remoteAuthorized(request)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  const problem = remoteAuthProblem(request);
+  if (problem) return Response.json({ error: 'Unauthorized', reason: problem }, { status: 401 });
   let body: { job_id?: unknown; error?: unknown; skip?: unknown };
   try { body = await request.json(); } catch { return Response.json({ error: 'Send JSON.' }, { status: 400 }); }
   const id = Number(body.job_id);

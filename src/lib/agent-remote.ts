@@ -23,17 +23,35 @@ import {
  * proxy adds to requests for this site, so it is never written in a prompt.
  */
 
+/** The token as configured, forgiving what a copy-paste into Vercel tends to add. */
+function configuredToken(): string {
+  return (process.env.AGENT_TOKEN ?? '').trim().replace(/^Bearer\s+/i, '').replace(/^["']|["']$/g, '').trim();
+}
+
 export function remoteEnabled(): boolean {
-  return (process.env.AGENT_TOKEN ?? '').length >= 24;
+  return configuredToken().length >= 24;
+}
+
+/**
+ * Why a request was refused, in words that point at the fix. Never says
+ * anything about the token's value; only whether one is set, and whether the
+ * one that arrived matches.
+ */
+export function remoteAuthProblem(request: Request): string | null {
+  const token = configuredToken();
+  if (!token) return 'AGENT_TOKEN is not set on this deployment. Add it in Vercel (Production) and redeploy.';
+  if (token.length < 24) return 'AGENT_TOKEN on this deployment is shorter than 24 characters. Use a longer value in Vercel and in the scheduled task, then redeploy.';
+  const header = request.headers.get('authorization') ?? '';
+  if (!header.trim()) return 'No Authorization header arrived. The scheduled task has no token saved for this host.';
+  const given = header.trim().replace(/^Bearer\s+/i, '').trim();
+  const a = Buffer.from(given);
+  const b = Buffer.from(token);
+  if (a.length === b.length && timingSafeEqual(a, b)) return null;
+  return 'The token sent does not match AGENT_TOKEN on this deployment. Enter the same value in Vercel and in the scheduled task, then redeploy.';
 }
 
 export function remoteAuthorized(request: Request): boolean {
-  const token = process.env.AGENT_TOKEN ?? '';
-  if (token.length < 24) return false;
-  const given = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const a = Buffer.from(given);
-  const b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
+  return remoteAuthProblem(request) === null;
 }
 
 async function note(line: string): Promise<void> {
