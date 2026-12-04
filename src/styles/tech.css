@@ -895,5 +895,8 @@ html.st-locked { overflow: hidden; }
 .st-about-channels .st-block-head { text-decoration: none; }
 
 /* Blog inside Simplified Tech */
-.st-card-media-wide { aspect-ratio: 16 / 10; }
+.st-card-media-wide { aspect-ratio: 1200 / 630; }
 .st-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 2rem; }
+
+.st-detail-cover-wide { aspect-ratio: 1200 / 630; }
+.st-card-media-wide .st-cover-glyph { font-size: clamp(1.1rem, 2.2vw, 1.9rem); overflow-wrap: normal; word-break: normal; }

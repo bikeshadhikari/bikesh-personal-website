@@ -14,6 +14,7 @@ import {
 } from '@/lib/tech';
 import { techMetadata } from '@/lib/tech-meta';
 import JsonLd from '@/components/JsonLd';
+import { techThumb } from '@/lib/thumb-url';
 import { breadcrumbs, faqSchema, graph, parseFaq, personId, techSiteId } from '@/lib/seo';
 import { excerptOf, siteOrigin } from '@/lib/utils';
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
     path: `/tech/${link.slug}`,
     title: tr(link, 'title', lang),
     description: link.meta_description || tr(link, 'summary', lang) || excerptOf(tr(link, 'content', lang), 30),
-    image: link.cover_image || undefined,
+    image: techThumb(link, 'wide'),
     article: {
       published: link.published_at ? new Date(link.published_at).toISOString() : null,
       modified: link.updated_at ? new Date(link.updated_at).toISOString() : null,
@@ -76,7 +77,7 @@ export default async function TechLinkPage({ params, searchParams }: Props) {
       description: link.meta_description || summary,
       url: pageUrl,
       mainEntityOfPage: pageUrl,
-      image: link.cover_image || `${pageUrl}/opengraph-image`,
+      image: link.cover_image || `${siteOrigin()}${techThumb(link, 'wide')}`,
       datePublished: link.published_at ? new Date(link.published_at).toISOString() : undefined,
       dateModified: link.updated_at ? new Date(link.updated_at).toISOString() : undefined,
       author: { '@id': personId() },
@@ -85,7 +86,7 @@ export default async function TechLinkPage({ params, searchParams }: Props) {
       articleSection: collection || undefined,
       inLanguage: lang,
       ...(link.video_url ? { video: { '@type': 'VideoObject', name: title, url: link.video_url, embedUrl: link.video_url,
-        description: summary || title, thumbnailUrl: link.cover_image || `${pageUrl}/opengraph-image`,
+        description: summary || title, thumbnailUrl: link.cover_image || `${siteOrigin()}${techThumb(link, 'wide')}`,
         uploadDate: link.published_at ? new Date(link.published_at).toISOString() : undefined } } : {}),
       ...(blocks.length > 0 ? { hasPart: blocks.map((b, i) => ({
         '@type': 'CreativeWork', position: i + 1, name: tr(b, 'title', lang) || b.label, text: tr(b, 'body', lang),

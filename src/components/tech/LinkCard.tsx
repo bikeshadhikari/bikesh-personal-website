@@ -2,25 +2,17 @@ import Link from 'next/link';
 import type { Lang, TechLink, UiText } from '@/lib/tech';
 import { num, tr } from '@/lib/tech';
 import TechIcon from './TechIcon';
+import { techThumb } from '@/lib/thumb-url';
 
 /** A post's picture, or a drawn stand-in in the accent colours when it has none. */
-export function Cover({ link, lang, eager = false, className = '' }: {
-  link: TechLink; lang: Lang; eager?: boolean; className?: string;
+export function Cover({ link, lang, eager = false, className = '', format = 'square' }: {
+  link: TechLink; lang: Lang; eager?: boolean; className?: string; format?: 'square' | 'wide';
 }) {
-  const title = tr(link, 'title', lang);
-  if (link.cover_image) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img className={`st-cover ${className}`} src={link.cover_image} alt=""
-           loading={eager ? 'eager' : 'lazy'} decoding="async" />
-    );
-  }
-  const seed = (link.id * 47) % 3;
+  // An uploaded picture, or the branded Simplified Tech thumbnail drawn for the post.
   return (
-    <div className={`st-cover st-cover-drawn st-cover-drawn-${seed} ${className}`} aria-hidden="true">
-      <span className="st-cover-glyph">{(tr(link, 'kicker', lang) || title).slice(0, 18)}</span>
-      <span className="st-cover-grid" />
-    </div>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={`st-cover ${className}`} src={techThumb(link, format)} alt={link.cover_image ? '' : tr(link, 'title', lang)}
+         loading={eager ? 'eager' : 'lazy'} decoding="async" />
   );
 }
 
