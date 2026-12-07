@@ -35,8 +35,8 @@ const GROUPS: SettingsGroup[] = [
     key: 'agent',
     title: 'Sources and where articles go',
     fields: {
-      agent_youtube_channel_id: { type: 'text', label: 'YouTube channel ID (optional)', default: d('agent_youtube_channel_id'),
-                                  hint: 'Starts with UC… (YouTube Studio → Settings → Channel → Advanced settings). New videos are picked up automatically each day.' },
+      agent_youtube_channel_id: { type: 'text', label: 'YouTube channel', default: d('agent_youtube_channel_id'),
+                                  hint: 'Your channel link (e.g. https://www.youtube.com/@bikeshadh), @handle or UC… ID. Every new video, Shorts included, is picked up each morning; videos on topics already covered are skipped. Type off to stop.' },
       agent_blog_category: { type: 'text', label: 'Blog category for articles', default: d('agent_blog_category'),
                              hint: 'Created automatically if it does not exist.' },
       agent_tech_collection: { type: 'select', label: 'Default Simplified Tech category', options: 'tech_collections',
