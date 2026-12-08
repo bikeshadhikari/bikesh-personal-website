@@ -8,6 +8,7 @@ import { getSettings } from '@/lib/settings';
 import { AGENT_DEFAULTS, AGENT_MODEL, agentConfigured, listJobs } from '@/lib/agent';
 import { jobAction } from './actions';
 import { remoteEnabled } from '@/lib/agent-remote';
+import { instagramConfigured } from '@/lib/instagram';
 import { techCollectionChoices } from '@/lib/tech';
 import { formatDate } from '@/lib/utils';
 
@@ -35,8 +36,9 @@ const GROUPS: SettingsGroup[] = [
     key: 'agent',
     title: 'Sources and where articles go',
     fields: {
-      agent_youtube_channel_id: { type: 'text', label: 'YouTube channel ID (optional)', default: d('agent_youtube_channel_id'),
-                                  hint: 'Starts with UC… (YouTube Studio → Settings → Channel → Advanced settings). New videos are picked up automatically each day.' },
+      agent_instagram: { type: 'checkbox', label: 'Pick up new Instagram reels (needs IG_ACCESS_TOKEN in Vercel)', default: true },
+      agent_youtube_channel_id: { type: 'text', label: 'YouTube channel', default: d('agent_youtube_channel_id'),
+                                  hint: 'Your channel link (e.g. https://www.youtube.com/@bikeshadh), @handle or UC… ID. Every new video, Shorts included, is picked up each morning; videos on topics already covered are skipped. Type off to stop.' },
       agent_blog_category: { type: 'text', label: 'Blog category for articles', default: d('agent_blog_category'),
                              hint: 'Created automatically if it does not exist.' },
       agent_tech_collection: { type: 'select', label: 'Default Simplified Tech category', options: 'tech_collections',
@@ -113,6 +115,9 @@ export default async function AgentPage() {
             {s.agent_last_run ? formatDate(s.agent_last_run, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not run yet.'}
           </p>
           {s.agent_last_report && <pre className="agent-report">{s.agent_last_report}</pre>}
+          <p className="field-hint">
+            <strong>Instagram:</strong> {s.ig_status || (instagramConfigured() ? 'Token found; checked on the next run.' : 'Not connected yet. Add IG_ACCESS_TOKEN in Vercel.')}
+          </p>
           <p className="field-hint">
             Search engines: submit <code>/sitemap.xml</code> once in Google Search Console and Bing Webmaster Tools.
             AI assistants read <a href="/llms.txt" target="_blank" rel="noopener noreferrer">/llms.txt</a>.

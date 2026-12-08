@@ -6,6 +6,7 @@ import { sql } from './db';
 import { ensureSchema } from './schema';
 import { getSettings, saveSettings, setting, type SettingsMap } from './settings';
 import { sanitizeHtml, siteOrigin, slugify } from './utils';
+import { queueInstagram } from './instagram';
 
 /*
  * The SEO & blog agent.
@@ -32,7 +33,8 @@ export const AGENT_DEFAULTS: Record<string, string> = {
   agent_auto_publish: '1',
   agent_jobs_per_run: '2',
   agent_from_tech: '1',
-  agent_youtube_channel_id: '',
+  agent_youtube_channel_id: 'https://www.youtube.com/@bikeshadh',
+  agent_instagram: '1',
   agent_blog_category: 'Simplified Tech by Bikesh',
   agent_tech_collection: '',
   agent_seo_pass: '1',
@@ -301,6 +303,18 @@ export async function materialFor(job: AgentJob): Promise<string> {
       blocks.forEach((b, i) => parts.push(`Copy block ${i + 1} (${b.label}): ${b.title}\n${b.description}\n${b.body}`));
     }
   }
+  if (job.source === 'youtube' || job.source === 'instagram') {
+    parts.push(job.source === 'youtube'
+      ? 'Type: a new video on Bikesh\'s YouTube channel (often the same video he posts as a reel on Instagram, Facebook and TikTok).'
+      : 'Type: a new reel on Bikesh\'s Instagram (@bikesh.adh). The caption below is his own text; the reel itself is in Nepali.');
+    const existing = await sql<{ title: string }[]>`
+      (SELECT title FROM tech_links WHERE status = 'published' ORDER BY published_at DESC NULLS LAST LIMIT 40)
+      UNION ALL
+      (SELECT title FROM posts WHERE status = 'published' ORDER BY published_at DESC NULLS LAST LIMIT 40)`;
+    if (existing.length) {
+      parts.push(`Already on the website (if this video covers the same topic as one of these, skip it as "already covered by <title>" instead of writing a duplicate):\n${existing.map((e) => `- ${e.title}`).join('\n')}`);
+    }
+  }
   if (job.title) parts.push(`Title: ${job.title}`);
   if (job.source_url) parts.push(`Source link: ${job.source_url}`);
   if (job.source_text) parts.push(`Notes, script or caption from Bikesh:\n${job.source_text.slice(0, 20000)}`);
@@ -439,8 +453,43 @@ const decode = (t: string) => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').rep
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 /** New videos on the YouTube channel, from its public feed. */
-export async function queueYouTube(channelId: string): Promise<number> {
-  if (!/^UC[\w-]{20,}$/.test(channelId)) return 0;
+/**
+ * The channel's internal ID (UC…), from whatever was typed: the ID itself, a
+ * channel link, or an @handle. A link is looked up on YouTube once and the
+ * answer kept, so later runs do not ask again.
+ */
+export async function resolveYouTubeChannel(value: string): Promise<string | null> {
+  const typed = value.trim();
+  if (!typed || /^(off|none|no|0)$/i.test(typed)) return null;
+  const direct = /(UC[\w-]{22})/.exec(typed)?.[1];
+  if (direct) return direct;
+
+  const s = await getSettings();
+  try {
+    const cached = JSON.parse(s.agent_youtube_resolved || '{}') as { from?: string; id?: string };
+    if (cached.from === typed && cached.id) return cached.id;
+  } catch { /* look it up again */ }
+
+  const handle = /@([\w.-]+)/.exec(typed)?.[1];
+  const url = handle ? `https://www.youtube.com/@${handle}` : /^https?:\/\//.test(typed) ? typed : null;
+  if (!url || !/^https:\/\/(www\.|m\.)?youtube\.com\//.test(url)) return null;
+  const res = await fetch(url, {
+    cache: 'no-store',
+    headers: { 'Accept-Language': 'en', 'User-Agent': 'Mozilla/5.0 (compatible; SimplifiedTechBot/1.0)' },
+  });
+  if (!res.ok) return null;
+  const html = await res.text();
+  const id = /"externalId":"(UC[\w-]{22})"/.exec(html)?.[1]
+    ?? /"channelId":"(UC[\w-]{22})"/.exec(html)?.[1]
+    ?? /channel_id=(UC[\w-]{22})/.exec(html)?.[1]
+    ?? /youtube\.com\/channel\/(UC[\w-]{22})/.exec(html)?.[1];
+  if (id) await saveSettings({ agent_youtube_resolved: JSON.stringify({ from: typed, id }) }, 'agent');
+  return id ?? null;
+}
+
+export async function queueYouTube(channel: string): Promise<number> {
+  const channelId = await resolveYouTubeChannel(channel);
+  if (!channelId) return 0;
   const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, { cache: 'no-store' });
   if (!res.ok) return 0;
   const xml = await res.text();
@@ -524,6 +573,14 @@ export async function runAgent(opts: { deadline: number; jobId?: number; force?:
     if (on(s, 'agent_from_tech')) {
       const n = await queueTechPosts();
       if (n) report.lines.push(`Queued ${n} Simplified Tech post${n === 1 ? '' : 's'} for a full article.`);
+    }
+    if (on(s, 'agent_instagram')) {
+      try {
+        const { added } = await queueInstagram();
+        if (added) report.lines.push(`Queued ${added} new Instagram reel${added === 1 ? '' : 's'}.`);
+      } catch {
+        report.lines.push('Could not read Instagram this time.');
+      }
     }
     const channel = agentSetting(s, 'agent_youtube_channel_id').trim();
     if (channel) {

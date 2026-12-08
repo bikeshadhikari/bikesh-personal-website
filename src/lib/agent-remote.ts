@@ -7,6 +7,7 @@ import {
   ArticleSchema, SYSTEM_PROMPT, agentSetting, materialFor, on, pagesNeedingDescriptions, publish,
   publishTool, queueTechPosts, queueYouTube, saveDescriptions, submitIndexNow, type AgentJob,
 } from './agent';
+import { queueInstagram } from './instagram';
 
 /*
  * The subscription mode of the SEO & blog agent.
@@ -81,6 +82,12 @@ export async function claimWork(limit: number) {
   if (on(s, 'agent_from_tech')) {
     const n = await queueTechPosts();
     if (n) found.push(`${n} Simplified Tech post(s)`);
+  }
+  if (on(s, 'agent_instagram')) {
+    try {
+      const { added } = await queueInstagram();
+      if (added) found.push(`${added} Instagram reel(s)`);
+    } catch { /* tried again tomorrow */ }
   }
   const channel = agentSetting(s, 'agent_youtube_channel_id').trim();
   if (channel) {
