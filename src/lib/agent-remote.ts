@@ -166,6 +166,30 @@ export async function requestArticle(input: { title: string; text: string; url: 
   return rows[0]?.id ?? null;
 }
 
+/**
+ * A finished Tech Explainer episode sent by the project's own scheduled task.
+ * `episode` is a stable id (e.g. the episode folder name), so the same
+ * episode is never queued twice. The topic and duplicate rules apply.
+ */
+export async function receiveEpisode(input: { episode: string; title: string; text: string; url: string }) {
+  await ensureSchema();
+  const key = `tech-explainer:${input.episode.toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 120)}`;
+  const rows = await sql<{ id: number }[]>`
+    INSERT INTO agent_jobs (source, target, title, source_text, source_url, created_at)
+    VALUES ('episode', 'both', ${input.title.slice(0, 300)},
+            ${(input.url ? `Video: ${input.url}\n\n` : '') + input.text.slice(0, 40000)}, ${key}, NOW() - INTERVAL '20 days')
+    ON CONFLICT DO NOTHING RETURNING id`;
+  if (rows[0]) await note(`Episode received from the Tech Explainer project: ${input.title}`);
+  return rows[0]?.id ?? null;
+}
+
+export async function receivedEpisodes(): Promise<string[]> {
+  await ensureSchema();
+  const rows = await sql<{ source_url: string }[]>`
+    SELECT source_url FROM agent_jobs WHERE source = 'episode' ORDER BY created_at`;
+  return rows.map((r) => r.source_url.replace(/^tech-explainer:/, ''));
+}
+
 export async function storeDescriptions(items: { key: string; meta_description: string }[]) {
   const map = new Map(items.filter((i) => /^[pt]\d+$/.test(i.key)).map((i) => [i.key, String(i.meta_description ?? '')]));
   const urls = await saveDescriptions(map);

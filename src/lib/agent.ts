@@ -303,8 +303,10 @@ export async function materialFor(job: AgentJob): Promise<string> {
       blocks.forEach((b, i) => parts.push(`Copy block ${i + 1} (${b.label}): ${b.title}\n${b.description}\n${b.body}`));
     }
   }
-  if (job.source === 'youtube' || job.source === 'instagram') {
-    parts.push(job.source === 'youtube'
+  if (job.source === 'youtube' || job.source === 'instagram' || job.source === 'episode') {
+    parts.push(job.source === 'episode'
+      ? 'Type: a finished Tech Explainer episode from Bikesh\'s production project: the final Nepali script, captions and on-screen prompts below are his own.'
+      : job.source === 'youtube'
       ? 'Type: a new video on Bikesh\'s YouTube channel (often the same video he posts as a reel on Instagram, Facebook and TikTok).'
       : 'Type: a new reel on Bikesh\'s Instagram (@bikesh.adh). The caption below is his own text; the reel itself is in Nepali.');
     const existing = await sql<{ title: string }[]>`
