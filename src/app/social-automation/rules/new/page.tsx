@@ -9,7 +9,7 @@ export default async function NewRule({ searchParams }: { searchParams: Promise<
   const user = await requireAutomationUser();
   const { platform } = await searchParams;
   return (
-    <Frame user={user} current="/automation/rules">
+    <Frame user={user} current="/social-automation/rules">
       <div className="ad-head"><div><h1>New rule</h1><p>When a comment contains a keyword, reply and/or DM.</p></div></div>
       <RuleForm initial={{
         name: '', platform: ['instagram', 'facebook', 'youtube', 'tiktok'].includes(platform ?? '') ? platform! : 'instagram',

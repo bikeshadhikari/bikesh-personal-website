@@ -30,7 +30,7 @@ export default async function Connections({ searchParams }: { searchParams: Prom
   const webhook = `${origin}/api/social/meta/webhook`;
 
   return (
-    <Frame user={user} current="/automation/connections">
+    <Frame user={user} current="/social-automation/connections">
       <div className="ad-head">
         <div><h1>Connections</h1><p>One-time setup per platform. Keys go in Vercel → your project → Settings → Environment Variables, then Redeploy.</p></div>
       </div>

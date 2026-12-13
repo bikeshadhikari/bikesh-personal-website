@@ -23,14 +23,14 @@ export default async function ActivityLog({ searchParams }: { searchParams: Prom
     WHERE ${platform ? sql`e.platform = ${platform}` : sql`TRUE`}
     ORDER BY e.created_at DESC LIMIT ${PER_PAGE + 1} OFFSET ${(page - 1) * PER_PAGE}`;
   const more = rows.length > PER_PAGE;
-  const link = (extra: Record<string, string>) => `/automation/log?${new URLSearchParams({ ...(platform ? { platform } : {}), ...extra })}`;
+  const link = (extra: Record<string, string>) => `/social-automation/log?${new URLSearchParams({ ...(platform ? { platform } : {}), ...extra })}`;
   return (
-    <Frame user={user} current="/automation/log">
+    <Frame user={user} current="/social-automation/log">
       <div className="ad-head"><div><h1>Activity log</h1><p>Every comment checked, and what was sent.</p></div></div>
       <div className="ad-row" style={{ marginBottom: '1rem' }}>
-        <Link className={`ad-btn small${platform ? '' : ' primary'}`} href="/automation/log">All</Link>
+        <Link className={`ad-btn small${platform ? '' : ' primary'}`} href="/social-automation/log">All</Link>
         {Object.entries(PLATFORM_NAMES).map(([k, label]) => (
-          <Link key={k} className={`ad-btn small${platform === k ? ' primary' : ''}`} href={`/automation/log?platform=${k}`}>{label}</Link>
+          <Link key={k} className={`ad-btn small${platform === k ? ' primary' : ''}`} href={`/social-automation/log?platform=${k}`}>{label}</Link>
         ))}
       </div>
       <div className="ad-card">

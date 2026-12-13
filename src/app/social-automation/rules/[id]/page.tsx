@@ -17,7 +17,7 @@ export default async function EditRule({ params }: { params: Promise<{ id: strin
   const [rule] = await sql<SocialRule[]>`SELECT * FROM social_rules WHERE id = ${id}`;
   if (!rule) notFound();
   return (
-    <Frame user={user} current="/automation/rules">
+    <Frame user={user} current="/social-automation/rules">
       <div className="ad-head"><div><h1>Edit rule</h1><p>{rule.name}</p></div></div>
       <RuleForm id={rule.id} initial={{
         name: rule.name, platform: rule.platform, post_url: rule.post_url ?? '', keywords: rule.keywords,

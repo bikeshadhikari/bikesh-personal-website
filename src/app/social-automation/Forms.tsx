@@ -104,7 +104,7 @@ export function RuleForm({ id, initial }: { id?: number; initial: RuleValues }) 
       </div>
       <div className="ad-row">
         <button className="ad-btn primary" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save rule'}</button>
-        <a className="ad-btn" href="/automation/rules">Cancel</a>
+        <a className="ad-btn" href="/social-automation/rules">Cancel</a>
       </div>
     </form>
   );

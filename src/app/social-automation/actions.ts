@@ -19,7 +19,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? '');
 export async function signInAction(_prev: AuthResult, form: FormData): Promise<AuthResult> {
   const problem = await signInAutomation(str(form, 'email'), str(form, 'password'));
   if (problem) return problem;
-  redirect('/automation');
+  redirect('/social-automation');
 }
 
 export async function signUpAction(_prev: AuthResult, form: FormData): Promise<AuthResult> {
@@ -27,12 +27,12 @@ export async function signUpAction(_prev: AuthResult, form: FormData): Promise<A
     name: str(form, 'name'), email: str(form, 'email'), password: str(form, 'password'), code: str(form, 'code'),
   });
   if (problem) return problem;
-  redirect('/automation/connections');
+  redirect('/social-automation/connections');
 }
 
 export async function signOutAction(): Promise<void> {
   await endAutomationSession();
-  redirect('/automation/login');
+  redirect('/social-automation/login');
 }
 
 export type FormResult = { ok: boolean; message: string } | null;
@@ -80,8 +80,8 @@ export async function saveRuleAction(_prev: RuleResult, form: FormData): Promise
     await sql`INSERT INTO social_rules (name, platform, post_url, keywords, dm_text, public_reply, sort_order, enabled)
       VALUES (${values.name}, ${values.platform}, ${values.post_url}, ${values.keywords}, ${dm}, ${values.public_reply}, ${order}, ${values.enabled})`;
   }
-  revalidatePath('/automation/rules');
-  redirect('/automation/rules?saved=1');
+  revalidatePath('/social-automation/rules');
+  redirect('/social-automation/rules?saved=1');
 }
 
 export async function ruleOpAction(form: FormData): Promise<void> {
@@ -91,8 +91,8 @@ export async function ruleOpAction(form: FormData): Promise<void> {
   const op = str(form, 'op');
   if (op === 'toggle') await sql`UPDATE social_rules SET enabled = NOT enabled WHERE id = ${id}`;
   if (op === 'delete') await sql`DELETE FROM social_rules WHERE id = ${id}`;
-  revalidatePath('/automation/rules');
-  revalidatePath('/automation');
+  revalidatePath('/social-automation/rules');
+  revalidatePath('/social-automation');
 }
 
 /* ---------- Connections ---------- */
@@ -101,11 +101,11 @@ export async function checkNowAction(): Promise<void> {
   await requireAutomationUser();
   const result = await pollAll();
   await saveSettings({ social_last_check: JSON.stringify({ at: new Date().toISOString(), result }) }, 'social');
-  redirect('/automation?checked=1');
+  redirect('/social-automation?checked=1');
 }
 
 export async function disconnectYouTubeAction(): Promise<void> {
   await requireAutomationUser();
   await saveSettings({ yt_refresh_token: '', yt_status: 'Disconnected.' }, 'social');
-  redirect('/automation/connections');
+  redirect('/social-automation/connections');
 }

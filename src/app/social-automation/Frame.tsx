@@ -3,18 +3,18 @@ import { signOutAction } from './actions';
 import type { AutomationUser } from '@/lib/automation-auth';
 
 const TABS: [string, string][] = [
-  ['/automation', 'Overview'],
-  ['/automation/rules', 'Rules'],
-  ['/automation/log', 'Activity log'],
-  ['/automation/connections', 'Connections'],
-  ['/automation/account', 'Account'],
+  ['/social-automation', 'Overview'],
+  ['/social-automation/rules', 'Rules'],
+  ['/social-automation/log', 'Activity log'],
+  ['/social-automation/connections', 'Connections'],
+  ['/social-automation/account', 'Account'],
 ];
 
 export function Brand() {
   return (
-    <Link href="/automation" className="ad-brand">
+    <Link href="/social-automation" className="ad-brand">
       <span className="ad-mark" aria-hidden>↩</span>
-      <span>Comment Automation<small>Simplified Tech by Bikesh</small></span>
+      <span>Social Media Automation<small>Simplified Tech by Bikesh</small></span>
     </Link>
   );
 }

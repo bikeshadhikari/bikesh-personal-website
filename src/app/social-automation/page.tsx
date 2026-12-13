@@ -9,7 +9,7 @@ import { connectionStatus } from '@/lib/social-status';
 import { PLATFORM_NAMES, type Platform } from '@/lib/social';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Overview' };
+export const metadata = { title: { absolute: 'Overview · Social Media Automation' } };
 
 export default async function AutomationHome({ searchParams }: { searchParams: Promise<{ checked?: string }> }) {
   const user = await requireAutomationUser();
@@ -33,7 +33,7 @@ export default async function AutomationHome({ searchParams }: { searchParams: P
   const byPlatform = Object.fromEntries(counts.map((c) => [c.platform, c]));
 
   return (
-    <Frame user={user} current="/automation">
+    <Frame user={user} current="/social-automation">
       <div className="ad-head">
         <div>
           <h1>Overview</h1>
@@ -59,8 +59,8 @@ export default async function AutomationHome({ searchParams }: { searchParams: P
               <div><div className="ad-stat">{byPlatform[p]?.sent ?? 0}</div><span className="ad-muted">answered (7 days)</span></div>
             </div>
             <div className="ad-row" style={{ marginTop: '.75rem' }}>
-              <Link className="ad-btn small" href={`/automation/rules/new?platform=${p}`}>+ Rule</Link>
-              {!status[p].connected && <Link className="ad-btn small" href={`/automation/connections#${p}`}>Connect</Link>}
+              <Link className="ad-btn small" href={`/social-automation/rules/new?platform=${p}`}>+ Rule</Link>
+              {!status[p].connected && <Link className="ad-btn small" href={`/social-automation/connections#${p}`}>Connect</Link>}
             </div>
           </div>
         ))}
@@ -69,7 +69,7 @@ export default async function AutomationHome({ searchParams }: { searchParams: P
       <div className="ad-card" style={{ marginTop: '1rem' }}>
         <div className="ad-row" style={{ justifyContent: 'space-between' }}>
           <h2 style={{ margin: 0 }}>Latest automatic answers</h2>
-          <Link href="/automation/log">Full log →</Link>
+          <Link href="/social-automation/log">Full log →</Link>
         </div>
         {recent.length === 0 ? <p className="ad-muted" style={{ marginTop: '.5rem' }}>Nothing sent yet.</p> : (
           <table className="ad-table" style={{ marginTop: '.5rem' }}>

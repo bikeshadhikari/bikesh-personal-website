@@ -522,7 +522,7 @@ export async function createSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_agent_jobs_status ON agent_jobs (status, created_at);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_jobs_url ON agent_jobs (source_url) WHERE source_url <> '';
 
-    -- Comment automation has its own dashboard (/automation) and its own accounts.
+    -- Comment automation has its own dashboard (/social-automation) and its own accounts.
     CREATE TABLE IF NOT EXISTS automation_users (
       id            SERIAL PRIMARY KEY,
       name          VARCHAR(120) NOT NULL DEFAULT '',

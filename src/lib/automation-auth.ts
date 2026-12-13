@@ -9,7 +9,7 @@ import { ensureSchema } from './schema';
 import { lockoutMinutes } from './auth';
 
 /*
- * Sign-in for the comment automation dashboard (/automation). It is kept apart
+ * Sign-in for the comment automation dashboard (/social-automation). It is kept apart
  * from the website dashboard: its own accounts, its own cookie, and a signing
  * key derived separately, so a website session never opens it (and the other
  * way round).
@@ -40,7 +40,7 @@ export async function currentAutomationUser(): Promise<AutomationUser | null> {
 /** For pages and actions: the signed-in automation user, or off to the sign-in page. */
 export async function requireAutomationUser(): Promise<AutomationUser> {
   const user = await currentAutomationUser();
-  if (!user) redirect('/automation/login');
+  if (!user) redirect('/social-automation/login');
   return user;
 }
 
