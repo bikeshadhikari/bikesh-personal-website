@@ -6,6 +6,7 @@ import ArticleBody from '@/components/tech/ArticleBody';
 import ShareLink from '@/components/tech/ShareLink';
 import TechIcon from '@/components/tech/TechIcon';
 import JsonLd from '@/components/JsonLd';
+import AuthorBox from '@/components/AuthorBox';
 import { getPost, getRelatedPosts, registerView } from '@/lib/content';
 import { sql } from '@/lib/db';
 import { getTechSettings, resolveLang, stl, techDate, ui, withLang } from '@/lib/tech';
@@ -113,6 +114,8 @@ export default async function TechBlogArticle({ params, searchParams }: Props) {
               ))}
             </section>
           )}
+
+          <AuthorBox s={s} variant="tech" />
 
           {tags.length > 0 && (
             <p className="st-tags">
