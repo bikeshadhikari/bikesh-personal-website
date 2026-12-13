@@ -19,7 +19,7 @@ const AI_AND_SEARCH_BOTS = [
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const base = siteOrigin();
   const indexable = settingBool(await getSettings(), 'search_indexing', true);
-  const closed = ['/admin/', '/setup', '/api/'];
+  const closed = ['/admin/', '/automation', '/setup', '/api/'];
 
   return {
     rules: indexable

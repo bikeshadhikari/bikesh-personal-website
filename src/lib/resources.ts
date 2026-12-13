@@ -437,53 +437,6 @@ export const RESOURCES: Record<string, ResourceDef> = {
     },
   },
 
-  social_rules: {
-    table: 'social_rules', label: 'Comment automation', singular: 'Rule',
-    icon: 'mail', group: 'Comment automation', order: 'sort_order ASC, id ASC',
-    search: ['name', 'keywords', 'post_url'], toggle: 'enabled',
-    list: [
-      { key: 'name', label: 'Rule', primary: true },
-      { key: 'platform', label: 'Platform' },
-      { key: 'keywords', label: 'Keywords', type: 'mono' },
-      { key: 'post_url', label: 'Post', type: 'mono' },
-      { key: 'enabled', label: 'On', type: 'toggle' },
-    ],
-    fields: {
-      name: { type: 'text', label: 'Name', required: true, full: true, hint: 'Just for you, e.g. "AI tools reel – send links".' },
-      platform: { type: 'select', label: 'Platform', default: 'instagram',
-                  options: { instagram: 'Instagram', facebook: 'Facebook Page', youtube: 'YouTube', tiktok: 'TikTok' },
-                  hint: 'Make one rule per platform. YouTube and TikTok have no DMs, so only the public reply is sent there. Facebook works for Pages only, not personal profiles. Set up each platform under Connections.' },
-      post_url: { type: 'url', label: 'Post link (leave empty for ALL posts)', full: true,
-                  hint: 'Paste the reel, post or video link, e.g. https://www.instagram.com/reel/ABC123/, https://youtube.com/shorts/…, https://www.tiktok.com/@bikesh.adh/video/…, or the Facebook post link. Empty = every post, now and future.' },
-      keywords: { type: 'textarea', label: 'Keywords', rows: 2, full: true, required: true,
-                  hint: 'Comma separated, e.g. AI, link, prompt, लिङ्क. Any capitalisation; matched as a whole word.' },
-      dm_text: { type: 'textarea', label: 'DM to send', rows: 5, full: true,
-                 hint: 'Instagram and Facebook Page only: sent privately to the commenter (one DM per comment, within 7 days). {username} becomes their name.' },
-      public_reply: { type: 'textarea', label: 'Public reply under the comment (optional)', rows: 2, full: true,
-                      hint: 'e.g. "Sent you the link in DM 📩 {username}". Leave empty for none.' },
-      sort_order: { type: 'number', label: 'Priority', default: 10, hint: 'Lower runs first. Post-specific rules always win over all-post rules.' },
-      enabled: { type: 'checkbox', label: 'Rule is on', default: true },
-    },
-  },
-
-  social_events: {
-    table: 'social_events', label: 'Comment log', singular: 'Comment',
-    icon: 'eye', group: 'Comment automation', order: 'created_at DESC',
-    search: ['username', 'comment', 'result'],
-    list: [
-      { key: 'username', label: 'From', primary: true },
-      { key: 'platform', label: 'Platform' },
-      { key: 'comment', label: 'Comment' },
-      { key: 'result', label: 'What happened', type: 'mono' },
-      { key: 'created_at', label: 'When', type: 'date' },
-    ],
-    fields: {
-      username: { type: 'text', label: 'From' },
-      comment: { type: 'textarea', label: 'Comment', rows: 3, full: true },
-      result: { type: 'text', label: 'What happened', full: true },
-    },
-  },
-
   notices: {
     table: 'notices', label: 'Pop-up notices', singular: 'Notice',
     icon: 'sparkle', group: 'Content', order: 'sort_order ASC, id DESC',
