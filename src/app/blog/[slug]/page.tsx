@@ -13,6 +13,7 @@ import { csvList, excerptOf, formatDate, isoDate, sanitizeHtml, siteOrigin } fro
 import Icon from '@/components/Icon';
 import { blogThumb } from '@/lib/thumb-url';
 import JsonLd from '@/components/JsonLd';
+import AuthorBox from '@/components/AuthorBox';
 import { breadcrumbs, faqSchema, graph, parseFaq, personId } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -168,6 +169,8 @@ export default async function PostPage({ params }: Props) {
               ))}
             </ul>
           )}
+
+          <AuthorBox s={s} variant="site" />
 
           <ShareBar url={shareUrl} title={post.title} />
         </div>

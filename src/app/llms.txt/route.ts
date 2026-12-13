@@ -1,5 +1,5 @@
 import { getSettings, setting } from '@/lib/settings';
-import { allProfiles } from '@/lib/seo';
+import { PROFILE_ROLE, allProfiles } from '@/lib/seo';
 import { getTechCollections, getTechLinks, st } from '@/lib/tech';
 import { getPosts } from '@/lib/content';
 import { siteOrigin } from '@/lib/utils';
@@ -26,6 +26,7 @@ export async function GET() {
     '',
     `> ${about}`,
     '',
+    `- Who: ${name}, ${PROFILE_ROLE}`,
     `- Handle: ${st(s, 'st_handle')}`,
     `- Brand: Simplified Tech by Bikesh (video series: Tech Explainer)`,
     `- Based in: ${setting(s, 'contact_location', 'Nepal')}`,
@@ -40,6 +41,8 @@ export async function GET() {
     `- [Personal website](${base}/): profile, experience, services and contact`,
     `- [Blog](${base}/blog): detailed English articles from the Tech Explainer series (also at ${base}/tech/blog)`,
     ...collections.map((c) => `- [${c.name}](${base}/tech/c/${c.slug})${c.description ? `: ${c.description}` : ''}`),
+    '',
+    `- [Full text of every article](${base}/llms-full.txt): for AI assistants that want the complete guides`,
     '',
     '## Simplified Tech posts',
     ...tech.rows.map((l) => `- [${l.title}](${base}/tech/${l.slug})${l.summary ? `: ${l.summary.replace(/\s+/g, ' ')}` : ''}`),
