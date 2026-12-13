@@ -39,6 +39,7 @@ export default async function Shell({
       ['tech_collections', 'Categories', 'tag'],
       ['social_rules', 'Comment automation', 'mail'],
       ['social_events', 'Comment log', 'eye'],
+      ...(isAdmin ? ([['social', 'Connections', 'compass']] as NavEntry[]) : []),
       ...(isAdmin ? ([['agent', 'SEO & blog agent', 'sparkle']] as NavEntry[]) : []),
       ...(isAdmin ? ([['tech-settings', 'Site settings', 'compass']] as NavEntry[]) : []),
     ]],

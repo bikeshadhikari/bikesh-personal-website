@@ -538,7 +538,7 @@ export async function createSchema(): Promise<void> {
     CREATE TABLE IF NOT EXISTS social_events (
       id          SERIAL PRIMARY KEY,
       platform    VARCHAR(20) NOT NULL,
-      comment_id  VARCHAR(120) NOT NULL UNIQUE,
+      comment_id  VARCHAR(120) NOT NULL,
       media_id    VARCHAR(120) DEFAULT '',
       rule_id     INTEGER REFERENCES social_rules(id) ON DELETE SET NULL,
       username    VARCHAR(160) DEFAULT '',
@@ -546,6 +546,8 @@ export async function createSchema(): Promise<void> {
       result      TEXT DEFAULT '',
       created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE social_events DROP CONSTRAINT IF EXISTS social_events_comment_id_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_social_events_comment ON social_events (platform, comment_id);
     CREATE TABLE IF NOT EXISTS social_media (
       platform   VARCHAR(20)  NOT NULL,
       media_id   VARCHAR(120) NOT NULL,

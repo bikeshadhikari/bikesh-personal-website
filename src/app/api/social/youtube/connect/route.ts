@@ -1,0 +1,18 @@
+import { randomBytes } from 'node:crypto';
+import { cookies } from 'next/headers';
+import { currentUser } from '@/lib/auth';
+import { youtubeAuthUrl } from '@/lib/social-youtube';
+
+export const dynamic = 'force-dynamic';
+
+/** Dashboard → Connect YouTube: off to Google's sign-in (admins only). */
+export async function GET(request: Request) {
+  const origin = new URL(request.url).origin;
+  const user = await currentUser();
+  if (user?.role !== 'admin') return Response.redirect(`${origin}/admin/login`, 303);
+  const state = randomBytes(18).toString('base64url');
+  const url = youtubeAuthUrl(`${origin}/api/social/youtube/callback`, state);
+  if (!url) return Response.redirect(`${origin}/admin/social?yt=${encodeURIComponent('Add YT_CLIENT_ID and YT_CLIENT_SECRET in Vercel first.')}`, 303);
+  (await cookies()).set('yt_oauth_state', state, { httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600, path: '/' });
+  return Response.redirect(url, 303);
+}
