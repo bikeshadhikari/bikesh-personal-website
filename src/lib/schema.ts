@@ -522,6 +522,49 @@ export async function createSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_agent_jobs_status ON agent_jobs (status, created_at);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_jobs_url ON agent_jobs (source_url) WHERE source_url <> '';
 
+    -- Comment automation has its own dashboard (/social-automation) and its own accounts.
+    CREATE TABLE IF NOT EXISTS automation_users (
+      id            SERIAL PRIMARY KEY,
+      name          VARCHAR(120) NOT NULL DEFAULT '',
+      email         VARCHAR(190) NOT NULL UNIQUE,
+      password_hash VARCHAR(100) NOT NULL,
+      last_login_at TIMESTAMPTZ,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    -- Comment automation: keyword rules and what was done for each comment.
+    CREATE TABLE IF NOT EXISTS social_rules (
+      id           SERIAL PRIMARY KEY,
+      platform     VARCHAR(20)  NOT NULL DEFAULT 'instagram',
+      name         VARCHAR(160) NOT NULL DEFAULT '',
+      post_url     VARCHAR(500) DEFAULT '',
+      keywords     TEXT NOT NULL DEFAULT '',
+      public_reply TEXT DEFAULT '',
+      dm_text      TEXT DEFAULT '',
+      sort_order   INTEGER NOT NULL DEFAULT 10,
+      enabled      BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS social_events (
+      id          SERIAL PRIMARY KEY,
+      platform    VARCHAR(20) NOT NULL,
+      comment_id  VARCHAR(120) NOT NULL,
+      media_id    VARCHAR(120) DEFAULT '',
+      rule_id     INTEGER REFERENCES social_rules(id) ON DELETE SET NULL,
+      username    VARCHAR(160) DEFAULT '',
+      comment     TEXT DEFAULT '',
+      result      TEXT DEFAULT '',
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE social_events DROP CONSTRAINT IF EXISTS social_events_comment_id_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_social_events_comment ON social_events (platform, comment_id);
+    CREATE TABLE IF NOT EXISTS social_media (
+      platform   VARCHAR(20)  NOT NULL,
+      media_id   VARCHAR(120) NOT NULL,
+      permalink  VARCHAR(500) DEFAULT '',
+      PRIMARY KEY (platform, media_id)
+    );
+
     CREATE TABLE IF NOT EXISTS login_attempts (
       id         SERIAL PRIMARY KEY,
       identifier VARCHAR(190) NOT NULL,

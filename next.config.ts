@@ -16,6 +16,13 @@ const config: NextConfig = {
     // Uploaded media lives on Vercel Blob; anything else can be pasted as a URL.
     remotePatterns: [{ protocol: 'https', hostname: '**.public.blob.vercel-storage.com' }],
   },
+  async redirects() {
+    // The social media automation dashboard used to be at /automation.
+    return [
+      { source: '/automation', destination: '/social-automation', permanent: true },
+      { source: '/automation/:path*', destination: '/social-automation/:path*', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

@@ -1,0 +1,24 @@
+# Free: checks Instagram, Facebook Page, YouTube and TikTok for new keyword
+# comments every 15 minutes (Vercel's free plan only allows a daily cron).
+# Needs the repository secret CRON_SECRET (same value as in Vercel).
+name: Comment automation check
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check for new comments
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET repository secret not set; skipping."; exit 0; fi
+          curl -fsS --max-time 150 -H "Authorization: Bearer $CRON_SECRET" \
+            https://www.bikeshadhikari.com.np/api/social/poll
