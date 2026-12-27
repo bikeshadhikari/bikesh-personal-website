@@ -137,13 +137,12 @@ type Thread = {
   };
 };
 
-export async function pollYouTube(): Promise<PollResult> {
+export async function pollYouTube(since: number = Date.now() - 3 * 24 * 3600 * 1000): Promise<PollResult> {
   if (!(await youtubeConnected())) return { checked: 0, handled: 0, note: 'not connected' };
   const channel = await channelId();
   if (!channel) return { checked: 0, handled: 0, note: 'no channel on this Google account' };
   const threads = await api<{ items?: Thread[] }>(
     `commentThreads?part=snippet&allThreadsRelatedToChannelId=${channel}&order=time&maxResults=50&textFormat=plainText`);
-  const since = Date.now() - 3 * 24 * 3600 * 1000;
   const out: PollResult = { checked: 0, handled: 0 };
   for (const t of threads.items ?? []) {
     const top = t.snippet?.topLevelComment;
@@ -156,6 +155,7 @@ export async function pollYouTube(): Promise<PollResult> {
     });
     if (acted(r)) out.handled++;
   }
-  await saveSettings({ yt_status: `Connected; last checked ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC.` }, 'social');
+  // Saved only when it changes: every settings save clears the site's page cache.
+  if ((await getSettings()).yt_status !== 'Connected.') await saveSettings({ yt_status: 'Connected.' }, 'social');
   return out;
 }

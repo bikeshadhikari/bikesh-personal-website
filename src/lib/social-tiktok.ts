@@ -101,13 +101,13 @@ type TikTokComment = {
   user_id?: string; username?: string; display_name?: string; parent_comment_id?: string; owner?: boolean;
 };
 
-export async function pollTikTok(): Promise<PollResult> {
+export async function pollTikTok(sinceMs: number = Date.now() - 6.5 * 24 * 3600 * 1000): Promise<PollResult> {
   const a = app();
   if (!a || !tiktokConfigured()) return { checked: 0, handled: 0, note: 'not connected' };
   const fields = encodeURIComponent(JSON.stringify(['item_id', 'create_time', 'share_url']));
   const list = await call<{ videos?: { item_id?: string; create_time?: number | string }[] }>(
     `business/video/list/?business_id=${encodeURIComponent(a.business)}&fields=${fields}&max_count=10`);
-  const since = Date.now() / 1000 - 6.5 * 24 * 3600;
+  const since = sinceMs / 1000;
   const out: PollResult = { checked: 0, handled: 0 };
   for (const v of list.videos ?? []) {
     if (!v.item_id) continue;
@@ -125,6 +125,7 @@ export async function pollTikTok(): Promise<PollResult> {
       if (acted(r)) out.handled++;
     }
   }
-  await saveSettings({ tt_status: `Connected; last checked ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC.` }, 'social');
+  // Saved only when it changes: every settings save clears the site's page cache.
+  if ((await getSettings()).tt_status !== 'Connected.') await saveSettings({ tt_status: 'Connected.' }, 'social');
   return out;
 }

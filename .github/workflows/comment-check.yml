@@ -21,4 +21,4 @@ jobs:
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET repository secret not set; skipping."; exit 0; fi
           curl -fsS --max-time 150 -H "Authorization: Bearer $CRON_SECRET" \
-            https://www.bikeshadhikari.com.np/api/social/poll
+            "https://www.bikeshadhikari.com.np/api/social/poll?minutes=30"

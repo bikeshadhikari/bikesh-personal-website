@@ -75,21 +75,21 @@ export const instagram: Adapter = {
   },
 };
 
-export async function pollInstagram(): Promise<PollResult> {
+export async function pollInstagram(since: number = Date.now() - WEEK): Promise<PollResult> {
   const token = await instagramToken();
   if (!token) return { checked: 0, handled: 0, note: 'not connected' };
   const media = await getJson<{ data?: { id: string; permalink?: string }[] }>(
     `${IG_GRAPH}/me/media?fields=id,permalink,timestamp&limit=15&access_token=${encodeURIComponent(token)}`);
-  const since = Date.now() - WEEK;
   const out: PollResult = { checked: 0, handled: 0 };
   for (const m of media.data ?? []) {
-    if (m.permalink) await rememberPermalink('instagram', m.id, m.permalink);
     const comments = await getJson<{ data?: { id: string; text?: string; username?: string; timestamp?: string; from?: { id?: string } }[] }>(
       `${IG_GRAPH}/${m.id}/comments?fields=id,text,username,timestamp,from&limit=50&access_token=${encodeURIComponent(token)}`,
     ).catch(() => ({ data: [] }));
     for (const c of comments.data ?? []) {
       if (!(Date.parse(c.timestamp ?? '') > since)) continue;
       out.checked++;
+      // Only now, with a comment to handle, is the database used.
+      if (m.permalink) await rememberPermalink('instagram', m.id, m.permalink);
       const r = await handleComment(instagram, {
         commentId: c.id, mediaId: m.id, text: c.text ?? '', username: c.username ?? '', fromId: c.from?.id ?? '',
       });
@@ -158,22 +158,21 @@ export const facebook: Adapter = {
   },
 };
 
-export async function pollFacebook(): Promise<PollResult> {
+export async function pollFacebook(since: number = Date.now() - WEEK): Promise<PollResult> {
   const page = fbPage();
   if (!page) return { checked: 0, handled: 0, note: 'not connected' };
   const t = encodeURIComponent(page.token);
   const posts = await getJson<{ data?: { id: string; permalink_url?: string }[] }>(
     `${FB_GRAPH}/${page.id}/posts?fields=id,permalink_url&limit=10&access_token=${t}`);
-  const since = Date.now() - WEEK;
   const out: PollResult = { checked: 0, handled: 0 };
   for (const p of posts.data ?? []) {
-    if (p.permalink_url) await rememberPermalink('facebook', p.id, p.permalink_url);
     const comments = await getJson<{ data?: { id: string; message?: string; created_time?: string; from?: { id?: string; name?: string } }[] }>(
       `${FB_GRAPH}/${p.id}/comments?fields=id,message,created_time,from&filter=toplevel&order=reverse_chronological&limit=50&access_token=${t}`,
     ).catch(() => ({ data: [] }));
     for (const c of comments.data ?? []) {
       if (!(Date.parse(c.created_time ?? '') > since)) continue;
       out.checked++;
+      if (p.permalink_url) await rememberPermalink('facebook', p.id, p.permalink_url);
       const r = await handleComment(facebook, {
         commentId: c.id, mediaId: p.id, text: c.message ?? '', username: c.from?.name ?? '', fromId: c.from?.id ?? '',
       });

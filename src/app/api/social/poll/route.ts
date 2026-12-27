@@ -13,7 +13,9 @@ export async function GET(request: Request) {
   const cron = (process.env.CRON_SECRET ?? '').trim();
   const viaCron = Boolean(cron) && request.headers.get('authorization') === `Bearer ${cron}`;
   if (!viaCron && remoteAuthProblem(request)) return new Response('Unauthorized', { status: 401 });
-  return Response.json(await pollAll());
+  // ?minutes=30 from the 15-minute schedule: only recent comments, so the database can sleep.
+  const minutes = Number(new URL(request.url).searchParams.get('minutes')) || undefined;
+  return Response.json(await pollAll(minutes));
 }
 
 export const POST = GET;
