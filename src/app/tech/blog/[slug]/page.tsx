@@ -6,8 +6,10 @@ import ArticleBody from '@/components/tech/ArticleBody';
 import ShareLink from '@/components/tech/ShareLink';
 import TechIcon from '@/components/tech/TechIcon';
 import JsonLd from '@/components/JsonLd';
-import { getPost, getRelatedPosts, registerView } from '@/lib/content';
+import { getPost, getRelatedPosts } from '@/lib/content';
+import ViewBeacon from '@/components/ViewBeacon';
 import { sql } from '@/lib/db';
+import { cached } from '@/lib/cache';
 import { getTechSettings, resolveLang, stl, techDate, ui, withLang } from '@/lib/tech';
 import { techMetadata } from '@/lib/tech-meta';
 import { breadcrumbs, graph, parseFaq } from '@/lib/seo';
@@ -15,6 +17,10 @@ import { blogThumb } from '@/lib/thumb-url';
 import { csvList, excerptOf, readingTime, sanitizeHtml, siteOrigin } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
+
+/** The Simplified Tech post an article was written from (cached, like the article). */
+const sourceTechLink = cached('tech-source-link', async (id: number) => [...await sql<{ slug: string; title: string }[]>`
+  SELECT slug, title FROM tech_links WHERE id = ${id} AND status = 'published' LIMIT 1`]);
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ lang?: string }> };
 
@@ -40,13 +46,11 @@ export default async function TechBlogArticle({ params, searchParams }: Props) {
   const L = (href: string) => withLang(href, lang, s);
   const post = await getPost(slug);
   if (!post) notFound();
-  void registerView(post.id);
 
   const [related, source] = await Promise.all([
     getRelatedPosts(post).catch(() => []),
     post.source_tech_id
-      ? sql<{ slug: string; title: string }[]>`SELECT slug, title FROM tech_links
-          WHERE id = ${post.source_tech_id} AND status = 'published' LIMIT 1`.catch(() => [])
+      ? sourceTechLink(post.source_tech_id).catch(() => [])
       : Promise.resolve([]),
   ]);
   const faq = parseFaq(post.faq);
@@ -57,6 +61,7 @@ export default async function TechBlogArticle({ params, searchParams }: Props) {
 
   return (
     <TechShell lang={lang} path={`/tech/blog/${post.slug}`} current="blog" showNewsletter>
+      <ViewBeacon kind="post" id={post.id} />
       <JsonLd data={graph(breadcrumbs([
         { name: stl(s, 'st_name', lang), url: `${origin}/tech` },
         { name: t.blog, url: `${origin}/tech/blog` },

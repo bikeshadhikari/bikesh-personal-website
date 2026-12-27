@@ -1,5 +1,6 @@
 import 'server-only';
 import postgres from 'postgres';
+import { clearSiteCache } from './cache';
 
 /**
  * One Postgres client for the whole app, created the first time a query runs.
@@ -46,20 +47,63 @@ function client(): postgres.Sql {
   return globalThis.__sql;
 }
 
+/*
+ * Writes that change nothing a visitor sees. They must not clear the page
+ * cache, or the counters and logs below would wake the database on every visit.
+ */
+const PRIVATE_TABLES = new Set([
+  'login_attempts', 'messages', 'subscribers', 'agent_jobs', 'quiz_sessions', 'quiz_answers',
+  'political_stats', 'social_events', 'social_media', 'automation_users',
+]);
+
+const WRITE = /^\s*(?:WITH\b[\s\S]*?\)\s*)?(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?([a-z_]+)/i;
+
+/** The table a statement writes to when it changes visible content, else null. */
+export function contentWriteTable(text: string): string | null {
+  const table = WRITE.exec(text)?.[1]?.toLowerCase();
+  return table && !PRIVATE_TABLES.has(table) ? table : null;
+}
+
+/** Run the query; once it has succeeded, clear the page cache. */
+function clearingAfter<T>(query: T): T {
+  const pending = query as unknown as PromiseLike<unknown>;
+  if (pending && typeof pending.then === 'function') {
+    pending.then(() => clearSiteCache(), () => { /* the caller sees the error */ });
+  }
+  return query;
+}
+
 /**
  * Stands in for the client until one is needed. postgres.js is used both as a
  * tagged template (`sql\`SELECT …\``) and as an object (`sql.unsafe`, `sql.end`),
  * so both calling and property access are forwarded to the real client.
+ *
+ * Every write to visible content clears the page cache (lib/cache.ts) once it
+ * has succeeded, so visitors never see stale content after a save, a publish
+ * or a delete, whichever part of the code made it.
  */
 export const sql: postgres.Sql = new Proxy(
   (() => {}) as unknown as postgres.Sql,
   {
     apply(_target, _thisArg, args: unknown[]) {
-      return (client() as unknown as (...a: unknown[]) => unknown)(...args);
+      const result = (client() as unknown as (...a: unknown[]) => unknown)(...args);
+      const strings = args[0] as TemplateStringsArray | undefined;
+      const isTemplate = Array.isArray(strings) && 'raw' in (strings as object);
+      return isTemplate && contentWriteTable(strings[0]) ? clearingAfter(result) : result;
     },
     get(_target, property) {
       const real = client() as unknown as Record<string | symbol, unknown>;
       const value = real[property];
+      if (property === 'unsafe' && typeof value === 'function') {
+        return (text: string, ...rest: unknown[]) => {
+          const result = (value as (...a: unknown[]) => unknown).call(real, text, ...rest);
+          return contentWriteTable(text) ? clearingAfter(result) : result;
+        };
+      }
+      if (property === 'begin' && typeof value === 'function') {
+        // Transactions here always write content (tech blocks); clear once they commit.
+        return (...a: unknown[]) => clearingAfter((value as (...x: unknown[]) => unknown).apply(real, a));
+      }
       return typeof value === 'function' ? value.bind(real) : value;
     },
     has(_target, property) {
@@ -67,6 +111,11 @@ export const sql: postgres.Sql = new Proxy(
     },
   },
 );
+
+/** The client without the cache hook: for counters that visitors cause. */
+export function rawSql(): postgres.Sql {
+  return client();
+}
 
 /** True once the schema has been created. Used by the setup flow. */
 export async function isInstalled(): Promise<boolean> {

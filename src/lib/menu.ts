@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { sql } from './db';
+import { cached } from './cache';
 
 export type MenuItem = {
   id: number;
@@ -46,8 +47,7 @@ const RENAMES: { slug: string; from: string; to: string }[] = [
   { slug: 'blog-section', from: 'Latest notes', to: 'Blogs and Articles' },
 ];
 
-export const getMenus = cache(async (): Promise<MenuItem[]> => {
-  try {
+const readMenus = cached('menus', async (): Promise<MenuItem[]> => {
     let rows = await sql<MenuItem[]>`SELECT * FROM menus ORDER BY sort_order ASC, id ASC`;
 
     const stale = RENAMES.filter((r) => rows.some((m) => m.slug === r.slug && m.label === r.from));
@@ -60,14 +60,19 @@ export const getMenus = cache(async (): Promise<MenuItem[]> => {
 
     const known = new Set(rows.map((m) => m.slug));
     const missing = LATER_ADDITIONS.filter((m) => !known.has(m.slug));
-    if (missing.length === 0) return rows;
+    if (missing.length === 0) return [...rows];
 
     await sql`INSERT INTO menus ${sql(
       missing.map((m) => ({ ...m, custom_url: '', in_nav: true, enabled: true, locked: false })),
       'slug', 'label', 'kind', 'description', 'sort_order', 'custom_url', 'in_nav', 'enabled', 'locked',
     )} ON CONFLICT (slug) DO NOTHING`;
 
-    return sql<MenuItem[]>`SELECT * FROM menus ORDER BY sort_order ASC, id ASC`;
+    return [...await sql<MenuItem[]>`SELECT * FROM menus ORDER BY sort_order ASC, id ASC`];
+});
+
+export const getMenus = cache(async (): Promise<MenuItem[]> => {
+  try {
+    return await readMenus();
   } catch {
     return [];
   }

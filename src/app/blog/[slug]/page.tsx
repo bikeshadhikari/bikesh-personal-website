@@ -7,7 +7,8 @@ import CommentForm from '@/components/site/CommentForm';
 import ShareBar from '@/components/site/ShareBar';
 import { menuEnabled } from '@/lib/menu';
 import { getSettings, settingBool } from '@/lib/settings';
-import { getComments, getPost, getRelatedPosts, registerView } from '@/lib/content';
+import { getComments, getPost, getRelatedPosts } from '@/lib/content';
+import ViewBeacon from '@/components/ViewBeacon';
 import ReadTimer from '@/components/site/ReadTimer';
 import { csvList, excerptOf, formatDate, isoDate, sanitizeHtml, siteOrigin } from '@/lib/utils';
 import Icon from '@/components/Icon';
@@ -72,7 +73,6 @@ export default async function PostPage({ params }: Props) {
   ]);
 
   // Fire and forget: a missed count must never delay the page.
-  void registerView(post.id);
 
   const tags = csvList(post.tags);
   const commentsOn = settingBool(s, 'comments_enabled', true) && post.allow_comments;
@@ -110,6 +110,7 @@ export default async function PostPage({ params }: Props) {
       {/* Counts the time this reader is actually on the page and reports it
           once, when they leave. */}
       <ReadTimer endpoint={`/api/posts/${post.id}/time`} />
+      <ViewBeacon kind="post" id={post.id} />
       <JsonLd data={schema} />
       <article className="post-single">
         <header className="post-hero">

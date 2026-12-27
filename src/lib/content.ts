@@ -1,6 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
-import { sql } from './db';
+import { rawSql, sql } from './db';
+import { cached } from './cache';
+import { scheduleEpoch } from './schedule';
 import type {
   Category, Certification, Comment, Experience, GalleryItem, Highlight,
   Notice, Paginated, Post, Project, Service, Skill, Testimonial,
@@ -11,10 +13,10 @@ import { ensureSchema, isMissingColumn, isMissingTable } from './schema';
 /* Profile blocks                                                             */
 /* -------------------------------------------------------------------------- */
 
-export const getHighlights = cache(async (): Promise<Highlight[]> =>
-  sql<Highlight[]>`SELECT * FROM highlights WHERE enabled ORDER BY sort_order, id`);
+export const getHighlights = cache(cached('highlights', async (): Promise<Highlight[]> =>
+  [...await sql<Highlight[]>`SELECT * FROM highlights WHERE enabled ORDER BY sort_order, id`]));
 
-export const getSkillsGrouped = cache(async (): Promise<[string, Skill[]][]> => {
+export const getSkillsGrouped = cache(cached('skills', async (): Promise<[string, Skill[]][]> => {
   const rows = await sql<Skill[]>`SELECT * FROM skills WHERE enabled ORDER BY sort_order, id`;
   const groups = new Map<string, Skill[]>();
   for (const row of rows) {
@@ -23,10 +25,10 @@ export const getSkillsGrouped = cache(async (): Promise<[string, Skill[]][]> => 
     groups.get(key)!.push(row);
   }
   return [...groups.entries()];
-});
+}));
 
 /** The experience pipeline. Pass a track to filter: work, education, volunteer, award. */
-export const getExperiences = cache(async (track?: string, limit?: number): Promise<Experience[]> => {
+export const getExperiences = cache(cached('experiences', async (track?: string, limit?: number): Promise<Experience[]> => {
   const rows = track && track !== 'all'
     ? await sql<Experience[]>`
         SELECT * FROM experiences WHERE enabled AND track = ${track}
@@ -34,58 +36,59 @@ export const getExperiences = cache(async (track?: string, limit?: number): Prom
     : await sql<Experience[]>`
         SELECT * FROM experiences WHERE enabled
         ORDER BY is_current DESC, start_date DESC NULLS LAST, sort_order ASC, id DESC`;
-  return limit ? rows.slice(0, limit) : rows;
-});
+  return limit ? rows.slice(0, limit) : [...rows];
+}));
 
-export const getExperienceTracks = cache(async (): Promise<string[]> => {
+export const getExperienceTracks = cache(cached('experience-tracks', async (): Promise<string[]> => {
   const rows = await sql<{ track: string }[]>`
     SELECT DISTINCT track FROM experiences WHERE enabled ORDER BY track`;
   return rows.map((r) => r.track);
-});
+}));
 
-export const getServices = cache(async (limit?: number): Promise<Service[]> => {
+export const getServices = cache(cached('services', async (limit?: number): Promise<Service[]> => {
   const rows = await sql<Service[]>`SELECT * FROM services WHERE enabled ORDER BY sort_order, id`;
-  return limit ? rows.slice(0, limit) : rows;
-});
+  return limit ? rows.slice(0, limit) : [...rows];
+}));
 
-export const getProjects = cache(async (featuredOnly = false, limit?: number): Promise<Project[]> => {
+export const getProjects = cache(cached('projects', async (featuredOnly: boolean = false, limit?: number): Promise<Project[]> => {
   const rows = featuredOnly
     ? await sql<Project[]>`SELECT * FROM projects WHERE enabled AND is_featured
                            ORDER BY sort_order, id DESC`
     : await sql<Project[]>`SELECT * FROM projects WHERE enabled
                            ORDER BY is_featured DESC, sort_order, id DESC`;
-  return limit ? rows.slice(0, limit) : rows;
-});
+  return limit ? rows.slice(0, limit) : [...rows];
+}));
 
-export async function getProject(slug: string): Promise<Project | null> {
+export const getProject = cached('project', async (slug: string): Promise<Project | null> => {
   const rows = await sql<Project[]>`SELECT * FROM projects WHERE slug = ${slug} AND enabled LIMIT 1`;
   return rows[0] ?? null;
-}
+});
 
-export const getProjectCategories = cache(async (): Promise<string[]> => {
+export const getProjectCategories = cache(cached('project-categories', async (): Promise<string[]> => {
   const rows = await sql<{ category: string }[]>`
     SELECT DISTINCT category FROM projects WHERE enabled AND category <> '' ORDER BY category`;
   return rows.map((r) => r.category);
-});
+}));
 
-export const getCertifications = cache(async (): Promise<Certification[]> =>
-  sql<Certification[]>`SELECT * FROM certifications WHERE enabled
-                       ORDER BY sort_order, issue_date DESC NULLS LAST, id`);
+export const getCertifications = cache(cached('certifications', async (): Promise<Certification[]> =>
+  [...await sql<Certification[]>`SELECT * FROM certifications WHERE enabled
+                       ORDER BY sort_order, issue_date DESC NULLS LAST, id`]));
 
-export const getTestimonials = cache(async (): Promise<Testimonial[]> =>
-  sql<Testimonial[]>`SELECT * FROM testimonials WHERE enabled ORDER BY sort_order, id`);
+export const getTestimonials = cache(cached('testimonials', async (): Promise<Testimonial[]> =>
+  [...await sql<Testimonial[]>`SELECT * FROM testimonials WHERE enabled ORDER BY sort_order, id`]));
 
 /** Gallery photos, newest first unless a sort order says otherwise. */
+const readGallery = cached('gallery', async (): Promise<GalleryItem[]> =>
+  [...await sql<GalleryItem[]>`SELECT * FROM gallery WHERE enabled ORDER BY sort_order, id DESC`]);
+
 export const getGallery = cache(async (): Promise<GalleryItem[]> => {
   try {
-    return await sql<GalleryItem[]>`
-      SELECT * FROM gallery WHERE enabled ORDER BY sort_order, id DESC`;
+    return await readGallery();
   } catch (error) {
     // A site set up before the gallery existed creates the table on first view.
     if (!isMissingTable(error)) return [];
     await ensureSchema();
-    return sql<GalleryItem[]>`
-      SELECT * FROM gallery WHERE enabled ORDER BY sort_order, id DESC`;
+    return readGallery().catch(() => []);
   }
 });
 
@@ -97,21 +100,25 @@ export const getGallery = cache(async (): Promise<GalleryItem[]> => {
  * more than one qualifies the lowest sort order wins, so scheduling a
  * replacement is a matter of giving it a smaller number.
  */
+// Every switched-on notice is cached; the time window is checked on each
+// visit, so a notice still starts and ends on the minute.
+const readNotices = cached('notices', async (): Promise<Notice[]> =>
+  [...await sql<Notice[]>`SELECT * FROM notices WHERE enabled ORDER BY sort_order ASC, id DESC`]);
+
+function liveNotice(rows: Notice[]): Notice | null {
+  const now = Date.now();
+  const time = (v: unknown) => (v ? new Date(v as string).getTime() : NaN);
+  return rows.find((n) => !(time(n.starts_at) > now) && !(time(n.ends_at) < now)) ?? null;
+}
+
 export const getActiveNotice = cache(async (): Promise<Notice | null> => {
-  const query = () => sql<Notice[]>`
-    SELECT * FROM notices
-    WHERE enabled
-      AND (starts_at IS NULL OR starts_at <= NOW())
-      AND (ends_at   IS NULL OR ends_at   >= NOW())
-    ORDER BY sort_order ASC, id DESC
-    LIMIT 1`;
   try {
-    return (await query())[0] ?? null;
+    return liveNotice(await readNotices());
   } catch (error) {
     // A site set up before notices existed creates the table on first view.
     if (!isMissingTable(error) && !isMissingColumn(error)) return null;
     await ensureSchema();
-    return (await query())[0] ?? null;
+    return liveNotice(await readNotices().catch(() => []));
   }
 });
 
@@ -119,16 +126,16 @@ export const getActiveNotice = cache(async (): Promise<Notice | null> => {
 /* Blog                                                                       */
 /* -------------------------------------------------------------------------- */
 
-export const getCategories = cache(async (): Promise<Category[]> =>
-  sql<Category[]>`
+export const getCategories = cache(cached('categories', async (): Promise<Category[]> =>
+  [...await sql<Category[]>`
     SELECT c.*, (SELECT COUNT(*)::int FROM posts p
                  WHERE p.category_id = c.id AND p.status = 'published') AS post_count
-    FROM categories c ORDER BY c.sort_order, c.name`);
+    FROM categories c ORDER BY c.sort_order, c.name`]));
 
-export async function getCategory(slug: string): Promise<Category | null> {
+export const getCategory = cached('category', async (slug: string): Promise<Category | null> => {
   const rows = await sql<Category[]>`SELECT * FROM categories WHERE slug = ${slug} LIMIT 1`;
   return rows[0] ?? null;
-}
+});
 
 export type PostQuery = {
   page?: number;
@@ -164,6 +171,11 @@ function publicPost<T>(row: T): T {
 
 /** Published posts, filtered and paginated. Scheduled posts stay hidden. */
 export async function getPosts(opts: PostQuery = {}): Promise<Paginated<Post>> {
+  return readPosts(opts, await scheduleEpoch());
+}
+
+// `_epoch` only keys the cache: see schedule.ts.
+const readPosts = cached('posts', async (opts: PostQuery, _epoch: number): Promise<Paginated<Post>> => {
   const page = Math.max(1, opts.page ?? 1);
   const perPage = Math.max(1, opts.perPage ?? 6);
   const offset = (page - 1) * perPage;
@@ -197,9 +209,13 @@ export async function getPosts(opts: PostQuery = {}): Promise<Paginated<Post>> {
     LIMIT ${perPage} OFFSET ${offset}`;
 
   return { items: items.map(publicPost), total, pages: Math.ceil(total / perPage), page };
-}
+});
 
 export async function getPost(slug: string): Promise<Post | null> {
+  return readPost(slug, await scheduleEpoch());
+}
+
+const readPost = cached('post', async (slug: string, _epoch: number): Promise<Post | null> => {
   const rows = await sql<Post[]>`
     SELECT ${postColumns()}
     FROM posts p
@@ -209,11 +225,12 @@ export async function getPost(slug: string): Promise<Post | null> {
       AND (p.published_at IS NULL OR p.published_at <= NOW())
     LIMIT 1`;
   return rows[0] ? publicPost(rows[0]) : null;
-}
+});
 
 export async function registerView(postId: number): Promise<void> {
   try {
-    await sql`UPDATE posts SET views = views + 1 WHERE id = ${postId}`;
+    // Without the cache hook: a view must not throw away every cached page.
+    await rawSql()`UPDATE posts SET views = views + 1 WHERE id = ${postId}`;
   } catch {
     // A missed view count is never worth failing a page render.
   }
@@ -235,7 +252,7 @@ export async function getRelatedPosts(post: Post, limit = 3): Promise<Post[]> {
 }
 
 /** Tag cloud built from the comma separated tags column. */
-export const getTags = cache(async (limit = 20): Promise<[string, number][]> => {
+export const getTags = cache(cached('tags', async (limit: number = 20): Promise<[string, number][]> => {
   const rows = await sql<{ tags: string }[]>`
     SELECT tags FROM posts WHERE status = 'published' AND tags <> ''`;
   const counts = new Map<string, number>();
@@ -246,17 +263,19 @@ export const getTags = cache(async (limit = 20): Promise<[string, number][]> => 
     }
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
-});
+}));
 
-export async function getComments(postId: number): Promise<Comment[]> {
-  return sql<Comment[]>`
+export const getComments = cached('comments', async (postId: number): Promise<Comment[]> =>
+  [...await sql<Comment[]>`
     SELECT * FROM comments WHERE post_id = ${postId} AND status = 'approved'
-    ORDER BY created_at ASC`;
-}
+    ORDER BY created_at ASC`]);
 
 export async function getPublishedSlugs(): Promise<{ slug: string; updated_at: string }[]> {
-  return sql<{ slug: string; updated_at: string }[]>`
+  return readSlugs(await scheduleEpoch());
+}
+
+const readSlugs = cached('post-slugs', async (_epoch: number): Promise<{ slug: string; updated_at: string }[]> =>
+  [...await sql<{ slug: string; updated_at: string }[]>`
     SELECT slug, updated_at FROM posts
     WHERE status = 'published' AND (published_at IS NULL OR published_at <= NOW())
-    ORDER BY published_at DESC`;
-}
+    ORDER BY published_at DESC`]);

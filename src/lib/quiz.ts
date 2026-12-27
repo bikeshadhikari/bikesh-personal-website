@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { sql } from './db';
+import { cached } from './cache';
 import { ensureSchema, isMissingColumn, isMissingTable } from './schema';
 
 export type Difficulty = 'basic' | 'medium' | 'hard';
@@ -157,11 +158,12 @@ export const QUIZ_DEFAULTS: Record<string, string> = {
 
 export type QuizSettings = Record<string, string>;
 
+// Cached: the quiz's front page is visited far more often than its settings change.
+const readQuizSettings = cached('quiz-settings', async () =>
+  [...await sql<{ skey: string; svalue: string }[]>`SELECT skey, svalue FROM quiz_settings`]);
+
 export async function getQuizSettings(): Promise<QuizSettings> {
-  const rows = await heal(
-    () => sql<{ skey: string; svalue: string }[]>`SELECT skey, svalue FROM quiz_settings`,
-    [] as { skey: string; svalue: string }[],
-  );
+  const rows = await heal(() => readQuizSettings(), [] as { skey: string; svalue: string }[]);
   const out: QuizSettings = { ...QUIZ_DEFAULTS };
   for (const row of rows) if (row.svalue !== '') out[row.skey] = row.svalue;
   return out;

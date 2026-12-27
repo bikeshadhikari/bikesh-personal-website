@@ -1,5 +1,18 @@
 import { notFound, redirect } from 'next/navigation';
 import { sql } from '@/lib/db';
+import { cached } from '@/lib/cache';
+import { scheduleEpoch } from '@/lib/schedule';
+
+/**
+ * Every live short link in one cached map, so a mistyped address or a bot
+ * probing random paths is answered without waking the database.
+ */
+const shortLinks = cached('short-links', async (_epoch: number): Promise<Record<string, string>> => {
+  const rows = await sql<{ short_link: string; slug: string }[]>`
+    SELECT short_link, slug FROM tech_links
+    WHERE short_link <> '' AND status = 'published' AND (published_at IS NULL OR published_at <= NOW())`;
+  return Object.fromEntries(rows.map((r) => [r.short_link.toLowerCase(), r.slug]));
+});
 
 export const dynamic = 'force-dynamic';
 
@@ -21,11 +34,7 @@ export default async function ShortLink({ params, searchParams }: Props) {
 
   let slug: string | null = null;
   try {
-    const rows = await sql<{ slug: string }[]>`
-      SELECT slug FROM tech_links
-      WHERE short_link = ${key} AND status = 'published' AND (published_at IS NULL OR published_at <= NOW())
-      LIMIT 1`;
-    slug = rows[0]?.slug ?? null;
+    slug = (await shortLinks(await scheduleEpoch()))[key] ?? null;
   } catch {
     slug = null;
   }
