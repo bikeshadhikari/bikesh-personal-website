@@ -13,7 +13,7 @@ import { getSettings, saveSettings } from './settings';
  */
 
 // Overridable only for local testing.
-const GRAPH = process.env.IG_GRAPH_BASE || 'https://graph.instagram.com';
+export const GRAPH = process.env.IG_GRAPH_BASE || 'https://graph.instagram.com';
 
 type TokenState = { token: string; source: 'saved' | 'vercel' } | null;
 
@@ -94,4 +94,10 @@ export async function queueInstagram(): Promise<{ added: number; status: Instagr
   const message = `Connected (${renewed ? 'token renewed automatically' : 'token from Vercel'}); last checked ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC.`;
   await saveSettings({ ig_status: message }, 'agent');
   return { added, status: { ok: true, message } };
+}
+
+/** A working token (renewed when due), or null when Instagram is not connected. */
+export async function instagramToken(): Promise<string | null> {
+  const state = await currentToken();
+  return state ? refreshIfDue(state) : null;
 }
