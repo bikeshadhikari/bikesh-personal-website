@@ -6,6 +6,7 @@ import { getSettings, saveSettings } from './settings';
 import {
   ArticleSchema, SYSTEM_PROMPT, agentSetting, materialFor, on, pagesNeedingDescriptions, publish,
   publishTool, queueTechPosts, queueYouTube, saveDescriptions, submitIndexNow, type AgentJob,
+  blogCategoryId as categoryIdFor,
 } from './agent';
 import { queueInstagram } from './instagram';
 
@@ -117,6 +118,8 @@ export async function claimWork(limit: number) {
     article_format: publishTool.input_schema,
     jobs: out,
     descriptions,
+    categories: (await sql<{ name: string }[]>`SELECT name FROM categories ORDER BY name`).map((c) => c.name)
+      .filter((n) => !/simplified tech/i.test(n)),
     descriptions_rule: 'One meta_description per page: 120–155 characters, plain English, specific to the page, active voice, no hype, no invented facts.',
   };
 }
@@ -188,6 +191,22 @@ export async function receivedEpisodes(): Promise<string[]> {
   const rows = await sql<{ source_url: string }[]>`
     SELECT source_url FROM agent_jobs WHERE source = 'episode' ORDER BY created_at`;
   return rows.map((r) => r.source_url.replace(/^tech-explainer:/, ''));
+}
+
+/** Move articles into topic categories: [{ slug, category }]. Creates categories as needed. */
+export async function categorize(items: { slug: string; category: string }[]) {
+  await ensureSchema();
+  const done: string[] = [];
+  for (const it of items) {
+    const name = String(it.category ?? '').trim().slice(0, 60);
+    const slug = String(it.slug ?? '').trim();
+    if (!name || !slug || /simplified tech/i.test(name)) continue;
+    const id = await categoryIdFor(name);
+    const rows = await sql<{ slug: string }[]>`UPDATE posts SET category_id = ${id}, brand_thumb = brand_thumb OR source_tech_id IS NOT NULL
+      WHERE slug = ${slug} RETURNING slug`;
+    if (rows[0]) done.push(`${slug} → ${name}`);
+  }
+  return done;
 }
 
 export async function storeDescriptions(items: { key: string; meta_description: string }[]) {

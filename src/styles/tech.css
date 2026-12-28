@@ -900,3 +900,6 @@ html.st-locked { overflow: hidden; }
 
 .st-detail-cover-wide { aspect-ratio: 1200 / 630; }
 .st-card-media-wide .st-cover-glyph { font-size: clamp(1.1rem, 2.2vw, 1.9rem); overflow-wrap: normal; word-break: normal; }
+.st .author-box { border-color: var(--st-line-2); background: var(--st-card); color: var(--st-text); }
+.st .author-box a { color: var(--st-accent-ink); }
+.st .author-box-role { color: var(--st-soft); }

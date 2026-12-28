@@ -10,7 +10,7 @@
 
 type BlogLike = {
   slug: string; cover_image?: string | null; source_tech_id?: number | null;
-  category_slug?: string | null; updated_at?: string | Date | null;
+  category_slug?: string | null; updated_at?: string | Date | null; brand_thumb?: boolean | null;
 };
 type TechLike = { slug: string; cover_image?: string | null; updated_at?: string | Date | null };
 
@@ -21,7 +21,7 @@ function version(value: string | Date | null | undefined): string {
 }
 
 export function isSimplifiedTechPost(post: BlogLike): boolean {
-  return Boolean(post.source_tech_id) || (post.category_slug ?? '').startsWith('simplified-tech');
+  return Boolean(post.brand_thumb) || Boolean(post.source_tech_id) || (post.category_slug ?? '').startsWith('simplified-tech');
 }
 
 /** The picture for a blog article: its upload, else the branded thumbnail, else none. */

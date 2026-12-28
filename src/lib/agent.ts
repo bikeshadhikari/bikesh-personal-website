@@ -70,6 +70,7 @@ export const ArticleSchema = z.object({
   excerpt: z.string().max(320),
   tags: z.array(z.string()).max(10),
   kicker: z.string().max(40),
+  category: z.string().max(60),
   card_summary: z.string().max(260),
   article_html: z.string().min(400),
   faq: z.array(z.object({ question: z.string(), answer: z.string() })).max(8),
@@ -108,6 +109,7 @@ Output
 - slug: short, lower-case, hyphenated, with the primary keyword (e.g. "speed-up-wifi-prompt").
 - meta_title: up to 60 characters. meta_description: 120–155 characters, active, with the keyword. excerpt: 1–2 sentences for listing cards.
 - kicker: one or two words for a small label (e.g. "Prompt", "Wi-Fi", "Free tool").
+- category: the blog category by topic. Reuse one of the existing categories you are given when it fits; otherwise create a short, broad, reusable one (2–3 words, Title Case), e.g. "AI Tools", "Smartphones", "Social Media", "Internet & WiFi", "Video Creation", "Online Safety", "Computers". Never use "Simplified Tech by Bikesh" as a category: that is the brand, not a topic.
 - card_summary: two short sentences for a card, saying what the reader gets.
 - faq: 3–6 real questions people search for, each answered in 1–3 sentences.
 - copy_blocks: only the prompts, commands or texts from the source that a reader should copy (heading, one-line instruction, a label such as Prompt/Command/Text, and the exact body). Empty list if there are none.`;
@@ -120,7 +122,7 @@ export const publishTool = {
   input_schema: {
     type: 'object' as const,
     additionalProperties: false,
-    required: ['title', 'slug', 'meta_title', 'meta_description', 'excerpt', 'tags', 'kicker', 'card_summary',
+    required: ['title', 'slug', 'meta_title', 'meta_description', 'excerpt', 'tags', 'kicker', 'category', 'card_summary',
       'article_html', 'faq', 'copy_blocks'],
     properties: {
       title: { type: 'string', description: 'Headline, under 70 characters if possible.' },
@@ -130,6 +132,7 @@ export const publishTool = {
       excerpt: { type: 'string' },
       tags: { type: 'array', items: { type: 'string' } },
       kicker: { type: 'string' },
+      category: { type: 'string', description: 'Topic category for the blog, e.g. AI Tools, Smartphones, Social Media.' },
       card_summary: { type: 'string' },
       article_html: { type: 'string' },
       faq: {
@@ -337,14 +340,14 @@ async function uniqueSlug(table: 'posts' | 'tech_links', wanted: string): Promis
   }
 }
 
-async function blogCategoryId(name: string): Promise<number | null> {
+export async function blogCategoryId(name: string): Promise<number | null> {
   const clean = name.trim();
   if (!clean) return null;
   const found = await sql<{ id: number }[]>`SELECT id FROM categories WHERE lower(name) = lower(${clean}) LIMIT 1`;
   if (found[0]) return found[0].id;
   const [row] = await sql<{ id: number }[]>`
     INSERT INTO categories (name, slug, description, sort_order)
-    VALUES (${clean}, ${await uniqueCategorySlug(clean)}, ${'Detailed, step-by-step tech explainers from Simplified Tech by Bikesh (@bikesh.adh).'}, 50)
+    VALUES (${clean}, ${await uniqueCategorySlug(clean)}, ${`${clean}: step-by-step guides and explainers by Bikesh Adhikari (@bikesh.adh), tech creator and AI educator in Nepal.`}, 50)
     RETURNING id`;
   return row.id;
 }
@@ -419,11 +422,11 @@ export async function publish(job: AgentJob, a: Article, s: SettingsMap): Promis
       : '';
     const [row] = await sql<{ id: number }[]>`
       INSERT INTO posts (title, slug, excerpt, content, category_id, author_id, tags, status, is_featured,
-                         allow_comments, meta_title, meta_description, published_at, faq, source_tech_id)
-      VALUES (${a.title}, ${slug}, ${a.excerpt}, ${html + link}, ${await blogCategoryId(agentSetting(s, 'agent_blog_category'))},
+                         allow_comments, meta_title, meta_description, published_at, faq, source_tech_id, brand_thumb)
+      VALUES (${a.title}, ${slug}, ${a.excerpt}, ${html + link}, ${await blogCategoryId(a.category.trim() && !/simplified tech/i.test(a.category) ? a.category : agentSetting(s, 'agent_blog_category'))},
               ${await authorId()}, ${a.tags.map((t) => t.replace(/,/g, ' ').trim()).filter(Boolean).slice(0, 8).join(', ').slice(0, 250)},
               ${status}, FALSE, TRUE, ${a.meta_title.slice(0, 200)}, ${a.meta_description.slice(0, 300)},
-              ${status === 'published' ? new Date().toISOString() : null}, ${faqJson(a)}, ${techId})
+              ${status === 'published' ? new Date().toISOString() : null}, ${faqJson(a)}, ${techId}, TRUE)
       RETURNING id`;
     postId = row.id;
     if (techId) await sql`UPDATE tech_links SET blog_post_id = ${postId} WHERE id = ${techId}`;

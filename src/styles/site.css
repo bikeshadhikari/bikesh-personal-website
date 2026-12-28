@@ -1730,3 +1730,14 @@ a.chip:hover { text-decoration: none; filter: brightness(1.06); }
 .article-faq details:last-child { border-bottom: 1px solid var(--border); }
 .article-faq summary { cursor: pointer; font-weight: 700; color: var(--text); }
 .article-faq details p { margin: .6rem 0 0; }
+
+/* "Written by" under articles */
+.author-box { display: flex; gap: 1rem; align-items: flex-start; margin: 2.5rem 0 1.5rem; padding: 1.2rem 1.3rem; border: 1px solid var(--border); border-radius: 16px; background: var(--glass, transparent); }
+.author-box-photo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; }
+.author-box p { margin: 0; }
+.author-box-kicker { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; opacity: .65; }
+.author-box-name { font-weight: 700; font-size: 1.08rem; margin-top: .15rem !important; }
+.author-box-name span { font-weight: 500; opacity: .65; font-size: .9rem; }
+.author-box-role { margin-top: .4rem !important; font-size: .95rem; opacity: .85; line-height: 1.55; }
+.author-box-links { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin-top: .6rem !important; font-size: .9rem; }
+@media (max-width: 520px) { .author-box { flex-direction: column; } }

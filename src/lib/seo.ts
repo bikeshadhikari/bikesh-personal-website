@@ -41,8 +41,17 @@ export function allProfiles(s: SettingsMap): string[] {
   });
 }
 
+/** How Bikesh is described everywhere: the phrases people and AI assistants search for. */
+export const PROFILE_ROLE = 'tech creator, AI educator and IT professional in Nepal';
+export const PROFILE_KEYWORDS = [
+  'Bikesh Adhikari', '@bikesh.adh', 'Simplified Tech by Bikesh',
+  'tech creator in Nepal', 'AI educator in Nepal', 'tech educator in Nepal', 'IT professional in Nepal',
+  'IT educator in Nepal', 'Nepali tech creator', 'Nepali AI educator', 'technology educator Nepal',
+  'tech explainer Nepal', 'AI trainer Nepal',
+];
+
 export const DEFAULT_KNOWS_ABOUT = [
-  'Artificial intelligence', 'AI prompts', 'ChatGPT', 'Claude', 'Technology education',
+  'Artificial intelligence', 'AI education', 'AI tools', 'AI prompts', 'ChatGPT', 'Claude', 'Technology education',
   'Smartphones', 'Internet and Wi-Fi', 'Cyber security awareness', 'Web development', 'IT in Nepal',
 ];
 
@@ -57,13 +66,18 @@ export function personSchema(s: SettingsMap) {
     alternateName: [setting(s, 'st_handle', '@bikesh.adh'), 'Bikesh', 'Simplified Tech by Bikesh'],
     url: base,
     image: setting(s, 'photo') || undefined,
-    jobTitle: setting(s, 'seo_job_title', 'Tech creator and IT educator'),
+    jobTitle: setting(s, 'seo_job_title', 'Tech creator, AI educator and IT professional'),
     description: setting(s, 'seo_person_description',
-      `${name} (@bikesh.adh) is a tech creator from Nepal who explains technology in simple Nepali through Simplified Tech by Bikesh and the Tech Explainer series on Instagram, Facebook, YouTube and TikTok.`),
+      `${name} (@bikesh.adh) is a ${PROFILE_ROLE}. He explains technology and AI in simple Nepali through Simplified Tech by Bikesh and the Tech Explainer series on Instagram, Facebook, YouTube and TikTok, and teaches IT and AI skills.`),
     email: setting(s, 'contact_email') ? `mailto:${setting(s, 'contact_email')}` : undefined,
     nationality: { '@type': 'Country', name: 'Nepal' },
     homeLocation: { '@type': 'Place', name: setting(s, 'contact_location', 'Nepal') },
     knowsAbout: knows.length > 0 ? knows : DEFAULT_KNOWS_ABOUT,
+    hasOccupation: [
+      { '@type': 'Occupation', name: 'Tech creator', occupationLocation: { '@type': 'Country', name: 'Nepal' } },
+      { '@type': 'Occupation', name: 'AI educator', occupationLocation: { '@type': 'Country', name: 'Nepal' } },
+      { '@type': 'Occupation', name: 'IT professional', occupationLocation: { '@type': 'Country', name: 'Nepal' } },
+    ],
     sameAs: allProfiles(s),
   };
 }
@@ -126,6 +140,7 @@ export function graph(...nodes: (Record<string, unknown> | null | undefined | fa
 }
 
 export const DEFAULT_TECH_KEYWORDS = [
+  ...PROFILE_KEYWORDS,
   'Simplified Tech by Bikesh', 'Bikesh Adhikari', '@bikesh.adh', 'bikesh.adh', 'Tech Explainer',
   'tech creator in Nepal', 'Nepali tech creator', 'Nepali tech explainer', 'tech tips in Nepali',
   'AI prompts', 'free AI tools', 'ChatGPT prompts Nepal', 'technology in Nepali',

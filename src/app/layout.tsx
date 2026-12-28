@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { sans, serif } from '@/fonts';
 import { getSettings, setting, settingBool } from '@/lib/settings';
-import { graph, personId, personSchema } from '@/lib/seo';
+import { PROFILE_KEYWORDS, graph, personId, personSchema } from '@/lib/seo';
 import { jsonForScript, safeColor, siteOrigin, toneHues } from '@/lib/utils';
 import '@/styles/site.css';
 
@@ -19,8 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl),
     title: { default: title, template: `%s — ${setting(s, 'site_name', 'Portfolio')}` },
     description,
-    keywords: setting(s, 'meta_keywords',
-      'Bikesh Adhikari, @bikesh.adh, Simplified Tech by Bikesh, tech creator in Nepal, Nepali tech explainer, IT educator Nepal'),
+    keywords: [...new Set([...setting(s, 'meta_keywords').split(',').map((k) => k.trim()).filter(Boolean), ...PROFILE_KEYWORDS])],
     authors: [{ name: setting(s, 'full_name', setting(s, 'site_name')) }],
     robots: indexable ? { index: true, follow: true } : { index: false, follow: false },
     icons: {

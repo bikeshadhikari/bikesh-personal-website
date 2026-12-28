@@ -495,6 +495,7 @@ export async function createSchema(): Promise<void> {
     ALTER TABLE tech_links ADD COLUMN IF NOT EXISTS blog_post_id INTEGER;
     ALTER TABLE posts      ADD COLUMN IF NOT EXISTS faq TEXT NOT NULL DEFAULT '';
     ALTER TABLE posts      ADD COLUMN IF NOT EXISTS source_tech_id INTEGER;
+    ALTER TABLE posts      ADD COLUMN IF NOT EXISTS brand_thumb BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE INDEX IF NOT EXISTS idx_tech_links_status ON tech_links (status, published_at DESC);
     CREATE INDEX IF NOT EXISTS idx_tech_links_short  ON tech_links (short_link) WHERE short_link <> '';
     CREATE INDEX IF NOT EXISTS idx_tech_blocks_link  ON tech_blocks (link_id, sort_order);
