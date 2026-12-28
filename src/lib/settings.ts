@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { sql } from './db';
+import { cached } from './cache';
 
 export type SettingsMap = Record<string, string>;
 
@@ -8,12 +9,16 @@ export type SettingsMap = Record<string, string>;
  * All site settings in one query, memoised for the lifetime of a request by
  * React's cache(). Every page reads settings, so this keeps it to one round trip.
  */
+const readSettings = cached('settings', async (): Promise<SettingsMap> => {
+  const rows = await sql<{ skey: string; svalue: string }[]>`SELECT skey, svalue FROM settings`;
+  const map: SettingsMap = {};
+  for (const row of rows) map[row.skey] = row.svalue;
+  return map;
+});
+
 export const getSettings = cache(async (): Promise<SettingsMap> => {
   try {
-    const rows = await sql<{ skey: string; svalue: string }[]>`SELECT skey, svalue FROM settings`;
-    const map: SettingsMap = {};
-    for (const row of rows) map[row.skey] = row.svalue;
-    return map;
+    return await readSettings();
   } catch {
     return {};
   }

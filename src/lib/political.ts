@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
-import { sql } from './db';
+import { rawSql, sql } from './db';
+import { cached } from './cache';
 import { ensureSchema, isMissingColumn, isMissingTable } from './schema';
 import { SECTION_SEED } from './political-content';
 import type { PoliticalPhoto, PoliticalSection, PoliticalSlide } from './types';
@@ -123,8 +124,8 @@ async function seedSections(): Promise<void> {
  * whenever the shipped text changes is not worth keeping for that one use.
  */
 
-export const getPoliticalSections = cache(async (): Promise<PoliticalSection[]> =>
-  heal<PoliticalSection[]>(async () => {
+// The seeding check runs only when the cache is refilled, not on every visit.
+const readSections = cached('political-sections', async (): Promise<PoliticalSection[]> => {
     await seedSections();
     // Named rather than SELECT *, so a database that predates a column fails
     // loudly here and is brought up to date, instead of quietly returning rows
@@ -133,15 +134,22 @@ export const getPoliticalSections = cache(async (): Promise<PoliticalSection[]> 
       SELECT id, number, title, subtitle, body, figures, image, image_side, audio,
              sort_order, enabled, created_at, updated_at
       FROM political_sections WHERE enabled ORDER BY sort_order ASC, id ASC`];
-  }, []));
+});
+
+export const getPoliticalSections = cache(async (): Promise<PoliticalSection[]> =>
+  heal<PoliticalSection[]>(() => readSections(), []));
+
+const readPhotos = cached('political-photos', async (): Promise<PoliticalPhoto[]> => [...await sql<PoliticalPhoto[]>`
+  SELECT * FROM political_photos WHERE enabled ORDER BY sort_order ASC, id ASC`]);
+
+const readSlides = cached('political-slides', async (): Promise<PoliticalSlide[]> => [...await sql<PoliticalSlide[]>`
+  SELECT * FROM political_slides WHERE enabled ORDER BY sort_order ASC, id ASC`]);
 
 export const getPoliticalPhotos = cache(async (): Promise<PoliticalPhoto[]> =>
-  heal<PoliticalPhoto[]>(async () => [...await sql<PoliticalPhoto[]>`
-    SELECT * FROM political_photos WHERE enabled ORDER BY sort_order ASC, id ASC`], []));
+  heal<PoliticalPhoto[]>(() => readPhotos(), []));
 
 export const getPoliticalSlides = cache(async (): Promise<PoliticalSlide[]> =>
-  heal<PoliticalSlide[]>(async () => [...await sql<PoliticalSlide[]>`
-    SELECT * FROM political_slides WHERE enabled ORDER BY sort_order ASC, id ASC`], []));
+  heal<PoliticalSlide[]>(() => readSlides(), []));
 
 /** The sections a photo can be filed under, for the dashboard dropdown. */
 export async function sectionChoices(): Promise<{ value: string; label: string }[]> {
@@ -166,7 +174,7 @@ export type PoliticalStats = { views: number; read_seconds: number; read_session
 export async function registerPoliticalView(): Promise<void> {
   try {
     await heal(async () => {
-      await sql`UPDATE political_stats SET views = views + 1 WHERE id = 1`;
+      await rawSql()`UPDATE political_stats SET views = views + 1 WHERE id = 1`;
     }, undefined);
   } catch {
     // A missed view is not worth an error.
@@ -177,7 +185,7 @@ export async function registerPoliticalView(): Promise<void> {
 export async function addPoliticalReadTime(seconds: number): Promise<void> {
   try {
     await heal(async () => {
-      await sql`
+      await rawSql()`
         UPDATE political_stats
         SET read_seconds = read_seconds + ${seconds}, read_sessions = read_sessions + 1
         WHERE id = 1`;

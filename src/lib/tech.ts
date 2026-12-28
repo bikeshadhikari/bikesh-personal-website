@@ -1,6 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
-import { sql } from './db';
+import { rawSql, sql } from './db';
+import { cached } from './cache';
+import { scheduleEpoch } from './schedule';
 import { ensureSchema, isMissingColumn, isMissingTable } from './schema';
 import { getSettings, saveSettings, setting, settingBool, type SettingsMap } from './settings';
 import { safeColor } from './utils';
@@ -341,14 +343,17 @@ const LINK_COLUMNS = () => sql`
   c.name AS collection_name, c.name_ne AS collection_name_ne, c.slug AS collection_slug,
   (SELECT COUNT(*)::int FROM tech_blocks b WHERE b.link_id = l.id AND b.enabled) AS block_count`;
 
+const readCollections = cached('tech-collections', async (_epoch: number): Promise<TechCollection[]> =>
+  [...await sql<TechCollection[]>`
+    SELECT c.*, (SELECT COUNT(*)::int FROM tech_links l
+                 WHERE l.collection_id = c.id AND ${LIVE()}) AS link_count
+    FROM tech_collections c WHERE c.enabled
+    ORDER BY c.sort_order ASC, c.id ASC`]);
+
 export const getTechCollections = cache(async (): Promise<TechCollection[]> =>
   heal(async () => {
     await seedOnce();
-    return [...await sql<TechCollection[]>`
-      SELECT c.*, (SELECT COUNT(*)::int FROM tech_links l
-                   WHERE l.collection_id = c.id AND ${LIVE()}) AS link_count
-      FROM tech_collections c WHERE c.enabled
-      ORDER BY c.sort_order ASC, c.id ASC`];
+    return readCollections(await scheduleEpoch());
   }, []));
 
 export async function getTechCollection(slug: string): Promise<TechCollection | null> {
@@ -356,30 +361,48 @@ export async function getTechCollection(slug: string): Promise<TechCollection | 
   return all.find((c) => c.slug === slug) ?? null;
 }
 
-export const getTechLinks = cache(async (
-  opts: { collectionId?: number; q?: string; limit?: number; offset?: number } = {},
-): Promise<{ rows: TechLink[]; total: number }> =>
+type LinkQuery = { collectionId?: number; q?: string; limit?: number; offset?: number };
+
+const readLinks = cached('tech-links', async (opts: LinkQuery, _epoch: number): Promise<{ rows: TechLink[]; total: number }> => {
+  const limit = Math.min(200, Math.max(1, opts.limit ?? 24));
+  const offset = Math.max(0, opts.offset ?? 0);
+  const like = opts.q ? `%${opts.q}%` : null;
+  const where = sql`${LIVE()}
+    ${opts.collectionId ? sql`AND l.collection_id = ${opts.collectionId}` : sql``}
+    ${like ? sql`AND (l.title ILIKE ${like} OR l.title_ne ILIKE ${like} OR l.summary ILIKE ${like}
+                  OR l.summary_ne ILIKE ${like} OR c.name ILIKE ${like}
+                  OR EXISTS (SELECT 1 FROM tech_blocks b WHERE b.link_id = l.id AND b.enabled
+                             AND (b.title ILIKE ${like} OR b.body ILIKE ${like} OR b.title_ne ILIKE ${like})))` : sql``}`;
+  const [rows, count] = await Promise.all([
+    sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
+      LEFT JOIN tech_collections c ON c.id = l.collection_id
+      WHERE ${where}
+      ORDER BY l.published_at DESC NULLS LAST, l.id DESC LIMIT ${limit} OFFSET ${offset}`,
+    sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM tech_links l
+      LEFT JOIN tech_collections c ON c.id = l.collection_id WHERE ${where}`,
+  ]);
+  return { rows: [...rows], total: count[0]?.n ?? 0 };
+});
+
+export const getTechLinks = cache(async (opts: LinkQuery = {}): Promise<{ rows: TechLink[]; total: number }> =>
   heal(async () => {
     await seedOnce();
-    const limit = Math.min(200, Math.max(1, opts.limit ?? 24));
-    const offset = Math.max(0, opts.offset ?? 0);
-    const like = opts.q ? `%${opts.q}%` : null;
-    const where = sql`${LIVE()}
-      ${opts.collectionId ? sql`AND l.collection_id = ${opts.collectionId}` : sql``}
-      ${like ? sql`AND (l.title ILIKE ${like} OR l.title_ne ILIKE ${like} OR l.summary ILIKE ${like}
-                    OR l.summary_ne ILIKE ${like} OR c.name ILIKE ${like}
-                    OR EXISTS (SELECT 1 FROM tech_blocks b WHERE b.link_id = l.id AND b.enabled
-                               AND (b.title ILIKE ${like} OR b.body ILIKE ${like} OR b.title_ne ILIKE ${like})))` : sql``}`;
-    const [rows, count] = await Promise.all([
-      sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
-        LEFT JOIN tech_collections c ON c.id = l.collection_id
-        WHERE ${where}
-        ORDER BY l.published_at DESC NULLS LAST, l.id DESC LIMIT ${limit} OFFSET ${offset}`,
-      sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM tech_links l
-        LEFT JOIN tech_collections c ON c.id = l.collection_id WHERE ${where}`,
-    ]);
-    return { rows: [...rows], total: count[0]?.n ?? 0 };
+    return readLinks(opts, await scheduleEpoch());
   }, { rows: [], total: 0 }));
+
+const readHero = cached('tech-hero', async (_epoch: number): Promise<TechLink[]> => {
+  const rows = await sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
+    LEFT JOIN tech_collections c ON c.id = l.collection_id
+    WHERE ${LIVE()}
+    ORDER BY l.is_featured DESC, l.published_at DESC NULLS LAST, l.id DESC LIMIT 1`;
+  const main = rows[0];
+  if (!main) return [];
+  const rest = await sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
+    LEFT JOIN tech_collections c ON c.id = l.collection_id
+    WHERE ${LIVE()} AND l.id <> ${main.id}
+    ORDER BY l.published_at DESC NULLS LAST, l.id DESC LIMIT 2`;
+  return [main, ...rest];
+});
 
 /**
  * The three cards at the top of the home page: the big one is the newest
@@ -388,54 +411,57 @@ export const getTechLinks = cache(async (
 export const getTechHero = cache(async (): Promise<TechLink[]> =>
   heal(async () => {
     await seedOnce();
-    const rows = await sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
-      LEFT JOIN tech_collections c ON c.id = l.collection_id
-      WHERE ${LIVE()}
-      ORDER BY l.is_featured DESC, l.published_at DESC NULLS LAST, l.id DESC LIMIT 1`;
-    const main = rows[0];
-    if (!main) return [];
-    const rest = await sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
-      LEFT JOIN tech_collections c ON c.id = l.collection_id
-      WHERE ${LIVE()} AND l.id <> ${main.id}
-      ORDER BY l.published_at DESC NULLS LAST, l.id DESC LIMIT 2`;
-    return [main, ...rest];
+    return readHero(await scheduleEpoch());
   }, []));
 
+async function queryTechLink(slug: string, preview: boolean): Promise<TechLink | null> {
+  const rows = await sql<TechLink[]>`SELECT ${LINK_COLUMNS()}, l.content, l.content_ne, l.faq FROM tech_links l
+    LEFT JOIN tech_collections c ON c.id = l.collection_id
+    WHERE l.slug = ${slug} ${preview ? sql`` : sql`AND ${LIVE()}`} LIMIT 1`;
+  return rows[0] ?? null;
+}
+
+const readTechLink = cached('tech-link', (slug: string, _epoch: number) => queryTechLink(slug, false));
+
+/** One post. A preview (signed-in owner, draft) always reads the database directly. */
 export const getTechLink = cache(async (slug: string, preview = false): Promise<TechLink | null> =>
-  heal(async () => {
-    const rows = await sql<TechLink[]>`SELECT ${LINK_COLUMNS()}, l.content, l.content_ne, l.faq FROM tech_links l
-      LEFT JOIN tech_collections c ON c.id = l.collection_id
-      WHERE l.slug = ${slug} ${preview ? sql`` : sql`AND ${LIVE()}`} LIMIT 1`;
-    return rows[0] ?? null;
-  }, null));
+  heal(async () => (preview ? queryTechLink(slug, true) : readTechLink(slug, await scheduleEpoch())), null));
+
+const readBlocks = cached('tech-blocks', async (linkId: number): Promise<TechBlock[]> => [...await sql<TechBlock[]>`
+  SELECT * FROM tech_blocks WHERE link_id = ${linkId} AND enabled
+  ORDER BY sort_order ASC, id ASC`]);
 
 export async function getTechBlocks(linkId: number): Promise<TechBlock[]> {
-  return heal(async () => [...await sql<TechBlock[]>`
-    SELECT * FROM tech_blocks WHERE link_id = ${linkId} AND enabled
-    ORDER BY sort_order ASC, id ASC`], []);
+  return heal(() => readBlocks(linkId), []);
 }
 
-export async function getRelatedTechLinks(link: TechLink, limit = 4): Promise<TechLink[]> {
-  return heal(async () => [...await sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
+const readRelated = cached('tech-related', async (id: number, collectionId: number | null, limit: number, _epoch: number): Promise<TechLink[]> =>
+  [...await sql<TechLink[]>`SELECT ${LINK_COLUMNS()} FROM tech_links l
     LEFT JOIN tech_collections c ON c.id = l.collection_id
-    WHERE ${LIVE()} AND l.id <> ${link.id}
-    ORDER BY (l.collection_id IS NOT DISTINCT FROM ${link.collection_id}) DESC,
-             l.published_at DESC NULLS LAST LIMIT ${limit}`], []);
+    WHERE ${LIVE()} AND l.id <> ${id}
+    ORDER BY (l.collection_id IS NOT DISTINCT FROM ${collectionId}) DESC,
+             l.published_at DESC NULLS LAST LIMIT ${limit}`]);
+
+export async function getRelatedTechLinks(link: TechLink, limit = 4): Promise<TechLink[]> {
+  return heal(async () => readRelated(link.id, link.collection_id ?? null, limit, await scheduleEpoch()), []);
 }
+
+const readArticleFor = cached('tech-article-for', async (linkId: number, _epoch: number): Promise<{ slug: string; title: string } | null> => {
+  const rows = await sql<{ slug: string; title: string }[]>`
+    SELECT slug, title FROM posts WHERE source_tech_id = ${linkId} AND status = 'published'
+      AND (published_at IS NULL OR published_at <= NOW()) ORDER BY id DESC LIMIT 1`;
+  return rows[0] ?? null;
+});
 
 /** The blog article the agent wrote for a Simplified Tech post, if it is live. */
 export async function getBlogArticleFor(linkId: number): Promise<{ slug: string; title: string } | null> {
-  return heal(async () => {
-    const rows = await sql<{ slug: string; title: string }[]>`
-      SELECT slug, title FROM posts WHERE source_tech_id = ${linkId} AND status = 'published'
-        AND (published_at IS NULL OR published_at <= NOW()) ORDER BY id DESC LIMIT 1`;
-    return rows[0] ?? null;
-  }, null);
+  return heal(async () => readArticleFor(linkId, await scheduleEpoch()), null);
 }
 
 export async function countTechView(id: number): Promise<void> {
   try {
-    await sql`UPDATE tech_links SET views = views + 1 WHERE id = ${id}`;
+    // Without the cache hook: a view must not throw away every cached page.
+    await rawSql()`UPDATE tech_links SET views = views + 1 WHERE id = ${id}`;
   } catch {
     // A missed view is never worth an error.
   }
@@ -443,7 +469,7 @@ export async function countTechView(id: number): Promise<void> {
 
 export async function countTechCopy(id: number): Promise<void> {
   try {
-    await sql`UPDATE tech_links SET copies = copies + 1 WHERE id = ${id}`;
+    await rawSql()`UPDATE tech_links SET copies = copies + 1 WHERE id = ${id}`;
   } catch {
     // Same.
   }

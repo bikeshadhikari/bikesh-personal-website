@@ -11,7 +11,8 @@ import Icon from '@/components/Icon';
 import { menuEnabled } from '@/lib/menu';
 import { getSettings, setting, socialLinks } from '@/lib/settings';
 import { getPoliticalPhotos, getPoliticalSections, getPoliticalSlides,
-         parseFigures, polSetting, registerPoliticalView } from '@/lib/political';
+         parseFigures, polSetting } from '@/lib/political';
+import ViewBeacon from '@/components/ViewBeacon';
 import ReadTimer from '@/components/site/ReadTimer';
 import PoliticalSlider from '@/components/site/PoliticalSlider';
 import PoliticalEmblem from '@/components/site/PoliticalEmblem';
@@ -56,7 +57,6 @@ export default async function PoliticalPage() {
   // Counted here rather than in generateMetadata, which runs for the same
   // request and would double every arrival. Not awaited: a counter never
   // delays a render.
-  void registerPoliticalView();
 
   const [s, sections, photos, slides, notice] = await Promise.all([
     getSettings(), getPoliticalSections(), getPoliticalPhotos(),
@@ -176,6 +176,7 @@ export default async function PoliticalPage() {
         id: x.id, number: x.number, title: x.title,
       }))} />}
 
+      <ViewBeacon kind="political" />
       <main id="pol-main">
         {sections.length === 0 ? (
           <div className="pol-wrap pol-empty">

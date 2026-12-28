@@ -9,11 +9,12 @@ import ShareLink from '@/components/tech/ShareLink';
 import BlockHead from '@/components/tech/BlockHead';
 import { currentUser } from '@/lib/auth';
 import {
-  countTechView, getBlogArticleFor, getRelatedTechLinks, getTechBlocks, getTechLink, getTechSettings, num, resolveLang,
+  getBlogArticleFor, getRelatedTechLinks, getTechBlocks, getTechLink, getTechSettings, num, resolveLang,
   st, stl, techDate, tr, ui, withLang,
 } from '@/lib/tech';
 import { techMetadata } from '@/lib/tech-meta';
 import JsonLd from '@/components/JsonLd';
+import ViewBeacon from '@/components/ViewBeacon';
 import { techThumb } from '@/lib/thumb-url';
 import { breadcrumbs, faqSchema, graph, parseFaq, personId, techSiteId } from '@/lib/seo';
 import { excerptOf, siteOrigin } from '@/lib/utils';
@@ -55,7 +56,6 @@ export default async function TechLinkPage({ params, searchParams }: Props) {
   const owner = await currentUser();
   const link = await getTechLink(slug, Boolean(owner));
   if (!link) notFound();
-  if (!owner) void countTechView(link.id);
 
   const [blocks, related, article] = await Promise.all([
     getTechBlocks(link.id), getRelatedTechLinks(link), getBlogArticleFor(link.id),
@@ -105,6 +105,7 @@ export default async function TechLinkPage({ params, searchParams }: Props) {
   return (
     <TechShell lang={lang} path={`/tech/${link.slug}`}
                current={link.collection_slug ? `c-${link.collection_slug}` : ''} showNewsletter>
+      <ViewBeacon kind="tech" id={link.id} />
       <JsonLd data={schema} />
       <div className="st-frame st-detail">
         <aside className="st-detail-side">

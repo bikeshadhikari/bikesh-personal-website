@@ -1,4 +1,4 @@
-import { sql } from '@/lib/db';
+import { rawSql } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +36,8 @@ export async function POST(
   const counted = Math.min(seconds, MAX_SECONDS);
 
   try {
-    await sql`
+    // Without the cache hook: a reading figure must not clear every cached page.
+    await rawSql()`
       UPDATE posts
       SET read_seconds = read_seconds + ${counted},
           read_sessions = read_sessions + 1
